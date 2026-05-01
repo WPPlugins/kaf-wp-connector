@@ -12,9 +12,36 @@ class KAF_Sitemap {
     }
     
     /**
+     * Aktif üçüncü parti SEO plugin'i (Yoast / RankMath / AIOSEO) var mı tespit et.
+     * generate_sitemap bu pluginler aktifken fiziksel sitemap.xml yazmamalı — onların
+     * dynamic sitemap'leri (sitemap_index.xml / sitemap.xml rewrite) çakışır.
+     *
+     * @return string|null Plugin slug'ı ('yoast'|'rankmath'|'aioseo') veya yok ise null
+     */
+    private function detect_active_seo_plugin() {
+        if (defined('WPSEO_VERSION')) return 'yoast';
+        if (defined('RANK_MATH_VERSION') || class_exists('RankMath')) return 'rankmath';
+        if (class_exists('AIOSEO\Plugin\Common\Main')) return 'aioseo';
+        return null;
+    }
+
+    /**
      * Sitemap oluştur ve kaydet
      */
     public function generate_sitemap($request) {
+        // Başka bir SEO plugin aktifse fiziksel sitemap yazmaktan vazgeç — çakışma riski.
+        // Response `skipped:true` ile döner ki backend site-level autofix cooldown'a yazmasın.
+        $active_seo_plugin = $this->detect_active_seo_plugin();
+        if ($active_seo_plugin) {
+            return array(
+                'success' => true,
+                'skipped' => true,
+                'skipped_reason' => 'seo_plugin_active',
+                'plugin' => $active_seo_plugin,
+                'message' => "SEO plugin '{$active_seo_plugin}' aktif, sitemap yönetimi ona bırakıldı."
+            );
+        }
+
         try {
             // Sitemap dizini oluştur
             $sitemap_index = $this->create_sitemap_index();

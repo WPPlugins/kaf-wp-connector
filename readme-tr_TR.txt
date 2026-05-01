@@ -25,8 +25,6 @@ Web sitenizi profesyonel bir şekilde yönetin, daha fazla organik trafik çekin
 
 Daha fazla bilgi için KAF-AI web sitesini ziyaret ediniz. [KAF AI SEO Assistant](https://kaf.simur.org).
 
-[youtube https://youtu.be/Yd914SNv9uM]
-
 == Kurulum ==
 
 1. Eklentiyi WordPress yönetici panelinizden aratarak kurun veya eklenti dosyalarını `/wp-content/plugins/kaf-wordpress-connector` dizinine yükleyin.
@@ -47,6 +45,9 @@ Evet, WordPress siteniz ile KAF platformu arasındaki tüm iletişimler şifreli
 1. KAF WordPress Connector ayarlar sayfası.
 2. Otomatik SEO düzeltme bildirimi örneği.
 
+== Video Tanıtımı ==
+
+[Eklenti özelliklerini tanıtan video için tıklayın.](https://youtu.be/Yd914SNv9uM)
 
 == Değişiklik Günlüğü ==
 

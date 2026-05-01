@@ -181,7 +181,12 @@ class KAF_Robots {
 	            $clean_urls[] = $clean_url;
 	        }
 	    }
-	    
+
+	    // FAZ 2.8 E2E fix: option'ı güncelle — get_sitemap_urls + robots_txt filter'ın
+	    // aynı kaynaktan okuması için. Önceden sadece fiziksel dosyaya yazılıyordu
+	    // → get-sitemaps endpoint'i her zaman boş dönüyordu.
+	    update_option('kaf_sitemap_urls', $clean_urls);
+
 	    // Fiziksel robots.txt dosyasını kontrol et
 	    $robots_path = ABSPATH . 'robots.txt';
 	    $file_exists = file_exists($robots_path);

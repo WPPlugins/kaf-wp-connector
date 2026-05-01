@@ -194,6 +194,13 @@ class KAF_API {
             )
         ));
 
+        // Yazar listeleme endpoint'i — Auto SEO Blog publisher author_id seçicisi için
+        register_rest_route('kaf/v1', '/users', array(
+            'methods' => 'GET',
+            'callback' => array($this, 'get_eligible_authors'),
+            'permission_callback' => array($this, 'check_api_permission')
+        ));
+
         // KAF Bağlantı doğrulama endpoint'i
         register_rest_route('kaf/v1', '/verify', array(
             'methods' => 'GET',
@@ -366,7 +373,7 @@ class KAF_API {
 		    'callback' => function($request) {
 		        // KAF_Robots sınıfındaki create_physical_robots_txt metodunu çağır
 		        $result = $this->main->robots->create_physical_robots_txt();
-		        
+
 		        if ($result) {
 		            return array(
 		                'success' => true,
@@ -374,16 +381,148 @@ class KAF_API {
 		            );
 		        } else {
 		            return new WP_Error(
-		                'file_creation_failed', 
-		                'robots.txt dosyası oluşturulamadı. Dosya izinlerini kontrol edin.', 
+		                'file_creation_failed',
+		                'robots.txt dosyası oluşturulamadı. Dosya izinlerini kontrol edin.',
 		                array('status' => 500)
 		            );
 		        }
 		    },
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
-		
-		
+
+		// KAF Crawler Bypass — proje token set (backend apiKey ile çağırır)
+		register_rest_route('kaf/v1', '/seo-repair/project-token', array(
+		    'methods' => 'POST',
+		    'callback' => array($this->main->crawler_bypass, 'set_token'),
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array(
+		        'token' => array(
+		            'required' => true,
+		            'type' => 'string',
+		            'sanitize_callback' => 'sanitize_text_field',
+		            'description' => 'Backend crawler\'ın X-KAF-Project-Token header\'ına enjekte edeceği değer.'
+		        )
+		    )
+		));
+
+		// KAF Crawler Bypass — token temizle
+		register_rest_route('kaf/v1', '/seo-repair/project-token', array(
+		    'methods' => 'DELETE',
+		    'callback' => array($this->main->crawler_bypass, 'clear_token'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
+		// KAF Crawler Bypass — durum kontrolü (bu request bypass tetikliyor mu?)
+		register_rest_route('kaf/v1', '/seo-repair/crawler-bypass-check', array(
+		    'methods' => 'GET',
+		    'callback' => array($this->main->crawler_bypass, 'get_status'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
+		// KAF SEO Repair — apply-batch (9 kategori fan-out, §6.2)
+		register_rest_route('kaf/v1', '/seo-repair/apply-batch', array(
+		    'methods' => 'POST',
+		    'callback' => array($this->main->seo_repair_apply, 'apply_batch'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
+		// === FAZ 2.6 ===
+
+		// §8.3 Parse-time filter config (defer/preload/mixed-content)
+		register_rest_route('kaf/v1', '/seo-repair/parse-time-config', array(
+		    array(
+		        'methods' => 'POST',
+		        'callback' => array($this->main->parse_time_filters, 'set_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		    array(
+		        'methods' => 'GET',
+		        'callback' => array($this->main->parse_time_filters, 'get_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		));
+
+		// §8.5 Indexation control (wp_robots filter kuralları)
+		register_rest_route('kaf/v1', '/seo-repair/indexation-rules', array(
+		    array(
+		        'methods' => 'POST',
+		        'callback' => array($this->main->indexation_control, 'set_rules'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		    array(
+		        'methods' => 'GET',
+		        'callback' => array($this->main->indexation_control, 'get_rules'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		));
+
+		// §8.6 Link rel policy (external nofollow / internal strip nofollow)
+		register_rest_route('kaf/v1', '/seo-repair/link-rel-policy', array(
+		    array(
+		        'methods' => 'POST',
+		        'callback' => array($this->main->link_rel_policy, 'set_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		    array(
+		        'methods' => 'GET',
+		        'callback' => array($this->main->link_rel_policy, 'get_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		));
+
+		// §8.7 Hreflang map + lang-code
+		register_rest_route('kaf/v1', '/seo-repair/hreflang-map', array(
+		    'methods' => 'POST',
+		    'callback' => array($this->main->hreflang_extensions, 'set_map'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+		register_rest_route('kaf/v1', '/seo-repair/lang-code', array(
+		    'methods' => 'POST',
+		    'callback' => array($this->main->hreflang_extensions, 'set_lang'),
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array('lang' => array('required' => true, 'type' => 'string'))
+		));
+		register_rest_route('kaf/v1', '/seo-repair/hreflang-config', array(
+		    'methods' => 'GET',
+		    'callback' => array($this->main->hreflang_extensions, 'get_config'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
+		// §8.8 Image attrs (fetchpriority + preload critical)
+		register_rest_route('kaf/v1', '/seo-repair/image-attrs', array(
+		    array(
+		        'methods' => 'POST',
+		        'callback' => array($this->main->image_attrs, 'set_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		    array(
+		        'methods' => 'GET',
+		        'callback' => array($this->main->image_attrs, 'get_policy'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		));
+
+		// §8.9 Redirect rules (trailing slash + custom)
+		register_rest_route('kaf/v1', '/seo-repair/redirect-rules', array(
+		    array(
+		        'methods' => 'POST',
+		        'callback' => array($this->main->redirect_rules, 'set_rules'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		    array(
+		        'methods' => 'GET',
+		        'callback' => array($this->main->redirect_rules, 'get_rules'),
+		        'permission_callback' => array($this, 'check_api_permission')
+		    ),
+		));
+
+		// §8.4 Health endpoint (FAZ 2.7)
+		register_rest_route('kaf/v1', '/seo-repair/health', array(
+		    'methods' => 'GET',
+		    'callback' => array($this->main->health, 'get_health'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
     }
     
     // API izin kontrolü
@@ -398,6 +537,30 @@ class KAF_API {
         return $connection_code === $auth_header;
     }
     
+    // Auto SEO Blog publisher post_author seçicisi için yayınlayabilen kullanıcılar.
+    // Capability: 'publish_posts' → administrator, editor, author rolleri (subscriber/contributor hariç).
+    public function get_eligible_authors() {
+        $users = get_users(array(
+            'capability__in' => array('administrator', 'editor', 'author'),
+            'orderby' => 'display_name',
+            'order' => 'ASC',
+            'number' => 200, // sağlık sınırı
+            'fields' => array('ID', 'user_login', 'display_name', 'user_email')
+        ));
+
+        $data = array();
+        foreach ($users as $u) {
+            $data[] = array(
+                'id' => (int) $u->ID,
+                'login' => $u->user_login,
+                'display_name' => $u->display_name,
+                'email' => $u->user_email
+            );
+        }
+
+        return new WP_REST_Response($data, 200);
+    }
+
     // Bağlantı doğrulama fonksiyonu
     public function verify_api_connection() {
         return new WP_REST_Response(array(
@@ -411,6 +574,11 @@ class KAF_API {
 
     // Site bilgilerini döndüren fonksiyon
     public function get_site_info() {
+        // FAZ 2.8 E2E fix: plugin_version dinamik (get_plugin_data) — önceden hardcoded '1.0.0'
+        if (!function_exists('get_plugin_data')) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+        $plugin_data = get_plugin_data(plugin_dir_path(__FILE__) . '../KAF_Connector.php', false, false);
         return new WP_REST_Response(array(
             'success' => true,
             'site_name' => get_bloginfo('name'),
@@ -420,7 +588,7 @@ class KAF_API {
             'post_count' => wp_count_posts()->publish,
             'page_count' => wp_count_posts('page')->publish,
             'category_count' => wp_count_terms('category'),
-            'plugin_version' => '1.0.0'
+            'plugin_version' => isset($plugin_data['Version']) ? $plugin_data['Version'] : 'unknown'
         ), 200);
     }
 }

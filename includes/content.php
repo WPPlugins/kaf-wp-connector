@@ -36,56 +36,37 @@ class KAF_Content {
     }
     
     // Meta etiketlerini HTML'e ekleyen fonksiyon
+    // NOT: <title> artık burada echo edilmez — pre_get_document_title / document_title_parts
+    // filter'ları theme'in doğal wp_head_title() / _wp_render_title_tag() render'ını override eder.
+    // Direct echo + filter ikisi birden duplicate <title> tag üretiyordu (FAZ 2.8 E2E fix).
     public function add_meta_tags() {
         global $post;
-        
+
         if (!is_singular() && !is_home() && !is_front_page()) {
             return;
         }
-        
+
         // Anasayfa için
         if (is_home() || is_front_page()) {
-            // Anasayfa statik bir sayfa mı?
             $show_on_front = get_option('show_on_front');
             $page_on_front = get_option('page_on_front');
-            
+
             if ($show_on_front === 'page' && $page_on_front > 0) {
                 $post_id = $page_on_front;
-                
-                // Özel başlık varsa onu kullan
-                $title = $this->get_meta_title($post_id);
-                if (!empty($title)) {
-                    echo '<title>' . esc_html($title) . '</title>' . "\n";
-                }
             } else {
                 // Meta description için site açıklamasını kullan
                 $description = get_bloginfo('description');
                 if (!empty($description)) {
                     echo '<meta name="description" content="' . esc_attr($description) . '" />' . "\n";
                 }
-                
-                // Site başlığını kullan
-                $title = get_bloginfo('name');
-                if (!empty($title)) {
-                    echo '<title>' . esc_html($title) . '</title>' . "\n";
-                }
                 return;
             }
         } else {
-            // Tekil sayfalar için
             $post_id = $post->ID;
-            
-            // Özel başlık varsa onu kullan
-            $title = $this->get_meta_title($post_id);
-            if (!empty($title)) {
-                echo '<title>' . esc_html($title) . '</title>' . "\n";
-            }
         }
-        
+
         // Meta description'ı al
         $description = $this->get_meta_description($post_id);
-        
-        // Eğer description varsa, meta etiketini ekle
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '" />' . "\n";
         }

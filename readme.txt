@@ -2,9 +2,9 @@
 Contributors: simurdigital
 Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,10 +48,40 @@ Yes, all communications between your WordPress site and the KAF platform are enc
 
 == Screenshots ==
 
-1. KAF WordPress Connector settings page.
-2. Example of automated SEO correction notification.
+1. KAF Connector dashboard — total time saved by automation, top fix categories, most-fixed pages, 7-day activity sparkline, automation mode, and system compatibility status.
+2. Active Features panel — apply-batch, crawler bypass, parse-time filters, indexation, link rel policy, hreflang, image attributes, redirect rules, and connection details at a glance.
+3. Mutation History — URL-grouped table of every applied fix with category chips, count, time saved, last edit, and one-click access to the diff timeline.
+4. Mutation diff timeline for a single page — chronological before/after view across titles, descriptions, JSON-LD schema, Open Graph, canonicals, and headings.
+5. Site Policy History — append-only timeline of every plugin policy option change with side-by-side before/after snapshots.
+6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.3.0 =
+* **Modern Admin Dashboard:** Redesigned settings, history, and policy pages with KAF brand styling and dark mode support; hero panel surfaces total time saved by automation, top categories, top pages, and a 7-day activity sparkline.
+* **Mutation History:** New "Mutation History" sub-menu lists every applied SEO fix with URL- or category-grouped views, search/filter, before/after diff timeline, and one-click "Edit in WordPress" links.
+* **Rollback:** Per-mutation revert button restores the previous value — including Yoast / Rank Math / All in One SEO mirror fields where present.
+* **Applied Policies Page:** New "Applied Policies" sub-menu shows the live configuration of every active server-side policy (indexation, link rel, hreflang, redirects, parse-time filters, image attributes, security headers, custom CSS) for full transparency.
+* **Site-Level Mutation Log + Connection Log:** Append-only audit trail tracks every change to plugin policy options with before/after snapshots, plus a connection event timeline on the settings card.
+* **AI Content & Page Creation:** New `content_body` and `page_create` apply-batch actions support full post body rewrites (with rotating backup snapshots per post) and AI-generated pages with category, author, featured image, tag, and excerpt support.
+* **URL Normalization:** New `url_redirects` apply-batch category — force lowercase, strip trailing `?`, strip session IDs, parameter whitelist, dedupe duplicate parameters, and underscore-to-hyphen rewrites (with internal anchor href correction).
+* **EEAT, Video & Slug Schemas:** New `business_info` (Organization JSON-LD with PostalAddress + ContactPoint), `schemas` `VideoObject`, and `post_slug` apply-batch categories.
+* **Security Headers & Custom CSS:** New `security_headers` (HSTS, X-Frame-Options) and `custom_css` (mobile font-size, tap-target spacing, content overflow overrides) apply-batch categories.
+* **Site-Level Autofix:** New endpoints automate `robots.txt` creation/repair, sitemap generation, and missing-sitemap reference patching for site-wide issues.
+* **Internationalization:** Added Text Domain `kaf-wp-connector` and `Domain Path: /languages` for translatable strings.
+* **Compatibility Fix:** Heading override DOM parser now uses an `instanceof DOMElement` guard for PHP 8.1+ readiness.
+
+= 1.2.0 =
+* **KAF SEO Repair Engine (Server-Side Auto-Fix):** Batch mutation endpoint applies titles, descriptions, OG tags, canonicals, robots directives, headings, image alts, and JSON-LD schema in a single request.
+* **Crawler Bypass Handshake:** The plugin now recognizes the KAF audit crawler via a shared project token and skips mutation output so audit scores measure the raw root cause.
+* **Parse-Time HTML Filters:** Server-side defer injection for external scripts, non-critical CSS preload swap (render-blocking CSS), and mixed-content HTTPS rewrite for same-host assets.
+* **Indexation Control:** Pattern-based `wp_robots` filter for tag / pagination / search / filter / per-URL noindex directives.
+* **Link Rel Policy:** `the_content` filter adds `rel="nofollow noopener"` to external links (with domain whitelist) and strips `nofollow` from internal links; `data-kaf-skip="rel"` opt-out supported.
+* **Hreflang Extensions:** Reciprocal hreflang injection with x-default fallback and BCP47 `<html lang>` normalization.
+* **Image Attribute Optimization:** `fetchpriority="high"` for critical attachments and `<link rel="preload" as="image">` injection for above-the-fold assets.
+* **Redirect Rules:** Trailing-slash normalization (with/without) and custom 301 redirect map.
+* **Health Endpoint:** `GET /seo-repair/health` returns plugin version (now dynamic), active feature flags, and last-batch metadata for backend observability.
+* **Fix:** `plugin_version` in site-info and health responses no longer returns a hardcoded stale value.
 
 = 1.1.0 =
 * **Enhanced SEO Optimization:** Improved the ability to automatically generate and update titles, meta descriptions, and heading tags.
