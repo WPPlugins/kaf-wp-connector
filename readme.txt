@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,20 @@ Yes, all communications between your WordPress site and the KAF platform are enc
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.0 =
+* **KAF Website Management (Site Yönetim Modülü):** Yeni endpoint grubu `kaf/v1/manage/*`. KAF panel artık WordPress sitesinin kullanıcılarını listeleyebilir/yönetebilir ve "WP Admin'e Git" şifresiz girişi (HMAC SSO) destekler.
+* **One-Click SSO:** KAF panelindeki butonla, WordPress yönetici paneline tek kullanımlık imzalı token (`HMAC-SHA256` + 60s TTL + nonce replay koruması) ile şifresiz geçiş.
+* **WordPress Kullanıcı Yönetimi:** Kullanıcıları KAF üzerinden listele (sayfalama + arama + rol özeti), oluştur, rol/email/ad-soyad güncelle, şifre sıfırla (direkt set veya standart "şifremi unuttum" maili), sil (içerikleri başka kullanıcıya devirle).
+* **Eklenti & Tema Yönetimi:** KAF panelden eklenti ve tema listesi, aktivasyon/pasifleştirme, uzaktan kurulum (wp.org slug veya .zip URL), tek tıkla güncelleme, otomatik güncelleme toggle'ı, sürüm kilitleme (kazara güncellemeyi engelle), 2 yıldan fazla güncellenmemiş eklentiler için "abandoned" tarama.
+* **WordPress Çekirdek + Code Snippets:** WP/PHP/MySQL sürüm bilgisi + güncelleme önerisi + DB upgrade durumu, tek tıkla WP Core güncelleme, çeviri/dil paketi güncelleme, DB upgrade tetikleme. Code snippets KAF panelden CRUD: syntax validasyonu, scope (global/admin/frontend), aktif snippet'ler `plugins_loaded`'da güvenli eval (Throwable yakalanır → snippet otomatik pasifleşir), fatal koruma (shutdown handler).
+* **İçerik + Yedekleme:** Post/page listesi (sayfalama + arama + status/author filtre + status counts), post status değiştir (publish/draft/pending/private/trash/untrash), bulk delete (trash veya permanent). UpdraftPlus entegrasyonu: yedek geçmişi + son yedek özeti + zamanlı backup'lar + `boot_backup()` ile manuel tetikleme. UpdraftPlus kurulu değilse `BACKUP_PLUGIN_NOT_INSTALLED`.
+* **KAF AI İçerikleri admin sayfası:** WP yönetici panelinde KAF AI tarafından otomatik oluşturulan tüm post'ları (auto-blog yazıları + AI content) tek listede gösteren yeni alt-menü. `_kaf_auto_created=1` marker'lı post'lar — durum + tarih + yazar + batch kaynak filtreleriyle.
+* **Batch İzleme:** Yeni post_meta marker `_kaf_batch_id` — `apply_page_create` ile yaratılan post'lar hangi apply-batch'ten geldiğini saklar (auto-seo-blog-XYZ vb.); KAF AI İçerikleri sayfasında "Batch / Kaynak" kolonunda gösterilir.
+* **Modüler Yapı:** `includes/website-management/` alt dizini her özellik için ayrı dosya — `sso.php`, `users.php`, `plugins.php`, `themes.php`, `core.php`, `snippets.php`, `content.php`, `backup.php`.
+
+= 1.3.2 =
+* **Real WP Rollback (T15):** Yeni endpoint `POST /seo-repair/restore-batch` — KAF panelden "Geri Al" tetiklendiğinde post_meta + post_content'teki değişiklikler 7-gün penceresi içinde gerçek WP-tarafında geri alınır (önceden sadece KAF DB güncelleniyordu, WP'ye sinyal gitmiyordu). 9 ana kategori + post_slug + content_body kapsam içinde; Yoast / Rank Math / All in One SEO mirror alanları senkron geri alınır. Rollback idempotent (tek seferlik), 7-gün retention sonrası history entry'leri inline pruning ile düşer.
 
 = 1.3.0 =
 * **Modern Admin Dashboard:** Redesigned settings, history, and policy pages with KAF brand styling and dark mode support; hero panel surfaces total time saved by automation, top categories, top pages, and a 7-day activity sparkline.

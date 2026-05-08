@@ -3,7 +3,7 @@
 Plugin Name: KAF WP Connector
 Plugin URI: https://kaf.simur.org/plugins/wordpress
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.3.0
+Version: 1.4.0
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -33,8 +33,20 @@ require_once plugin_dir_path(__FILE__) . 'includes/redirect_rules.php';
 require_once plugin_dir_path(__FILE__) . 'includes/health.php';
 require_once plugin_dir_path(__FILE__) . 'includes/history.php';
 require_once plugin_dir_path(__FILE__) . 'includes/policies.php';
+require_once plugin_dir_path(__FILE__) . 'includes/kaf_ai_content_list.php';
 require_once plugin_dir_path(__FILE__) . 'includes/rollback.php';
 require_once plugin_dir_path(__FILE__) . 'includes/site_mutation_log.php';
+// Website Management (Plugin v1.4.0+) — kaf-wp-connector-v2.md
+// Faz A canlı (SSO + Users); Faz B/C/D stub (501 NOT_IMPLEMENTED_IN_THIS_VERSION).
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/_stub.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/sso.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/users.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/plugins.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/themes.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/core.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/snippets.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/content.php';
+require_once plugin_dir_path(__FILE__) . 'includes/website-management/backup.php';
 
 class KAF_Connector {
 
@@ -55,8 +67,18 @@ class KAF_Connector {
     public $health;
     public $history;
     public $policies;
+    public $ai_content_list;
     public $rollback;
     public $site_mutation_log;
+    // Website Management — kaf-wp-connector-v2.md
+    public $manage_sso;
+    public $manage_users;
+    public $manage_plugins;
+    public $manage_themes;
+    public $manage_core;
+    public $manage_snippets;
+    public $manage_content;
+    public $manage_backup;
 
     public function __construct() {
         // Alt sınıfları başlat — crawler_bypass önce instantiate edilmeli
@@ -78,9 +100,20 @@ class KAF_Connector {
         $this->redirect_rules = new KAF_Redirect_Rules($this);
         $this->health = new KAF_Health($this);
         $this->history = new KAF_History($this);
+        $this->ai_content_list = new KAF_AI_Content_List($this);
         $this->policies = new KAF_Policies($this);
         $this->rollback = new KAF_Rollback($this);
         $this->site_mutation_log = new KAF_Site_Mutation_Log($this);
+        // Website Management handler'ları — kaf-wp-connector-v2.md
+        // Routes: includes/api.php (kaf/v1/manage/* prefix)
+        $this->manage_sso      = new KAF_Manage_SSO($this);
+        $this->manage_users    = new KAF_Manage_Users($this);
+        $this->manage_plugins  = new KAF_Manage_Plugins($this);
+        $this->manage_themes   = new KAF_Manage_Themes($this);
+        $this->manage_core     = new KAF_Manage_Core($this);
+        $this->manage_snippets = new KAF_Manage_Snippets($this);
+        $this->manage_content  = new KAF_Manage_Content($this);
+        $this->manage_backup   = new KAF_Manage_Backup($this);
         
         // Temel hook'ları ekle
         add_action('init', array($this, 'load_textdomain'));
@@ -118,6 +151,7 @@ class KAF_Connector {
             'kaf-connector_page_kaf-connector-history',
             'kaf-connector_page_kaf-connector-policies',
             'kaf-connector_page_kaf-connector-site-log',
+            'kaf-connector_page_kaf-connector-ai-content',
         );
         if (!in_array($hook, $kaf_hooks, true)) {
             return;

@@ -8,6 +8,9 @@ if (!defined('ABSPATH')) {
 }
 
 class KAF_Admin {
+    const UPSELL_VERSION    = 'v1';
+    const UPSELL_HIDE_DAYS  = 60;
+
     private $main;
 
     public function __construct($main) {
@@ -16,6 +19,22 @@ class KAF_Admin {
         add_action('admin_menu', array($this, 'add_admin_menu'));
         add_action('wp_ajax_kaf_verify_connection', array($this, 'verify_connection'));
         add_action('wp_ajax_kaf_disconnect', array($this, 'disconnect'));
+        add_action('wp_ajax_kaf_upsell_dismiss', array($this, 'upsell_dismiss'));
+        add_action('current_screen', array($this, 'suppress_third_party_notices'));
+    }
+
+    public function suppress_third_party_notices() {
+        $screen = get_current_screen();
+        if (!$screen || empty($screen->id)) {
+            return;
+        }
+        if (strpos($screen->id, 'kaf-connector') === false) {
+            return;
+        }
+        remove_all_actions('admin_notices');
+        remove_all_actions('all_admin_notices');
+        remove_all_actions('user_admin_notices');
+        remove_all_actions('network_admin_notices');
     }
 
     public function add_admin_menu() {
@@ -234,7 +253,7 @@ class KAF_Admin {
                     </div>
                     <div class="kaf-header-text">
                         <h1>KAF Connector</h1>
-                        <p>WordPress siteni KAF Panel ile köprüle — SEO Repair tarafından yönetilen kalıcı mutasyonlar.</p>
+                        <p>Sitendeki SEO sorunlarını KAF AI'ya kalıcı şekilde düzelttir — KAF Panel'le bağlandığında otomatik çalışır.</p>
                     </div>
                 </div>
                 <div class="kaf-header-meta">
@@ -442,12 +461,12 @@ class KAF_Admin {
                             <div class="kaf-mode-row <?php echo esc_attr($channel['class']); ?>">
                                 <div class="kaf-mode-label">Aktif Kanal</div>
                                 <div class="kaf-mode-value"><?php echo esc_html($channel['label']); ?></div>
-                                <div class="kaf-mode-desc">Backend SEO Repair'i hangi kanal üzerinden uyguluyor.</div>
+                                <div class="kaf-mode-desc">SEO Hata Düzeltme'nin sitende hangi kanaldan çalıştığını gösterir (WordPress eklentisi veya tarayıcı pixel'i).</div>
                             </div>
                             <?php if (empty($s['repair_state'])): ?>
                                 <p class="kaf-hint kaf-mode-hint">
                                     <span class="dashicons dashicons-clock"></span>
-                                    Bu bilgiler KAF Panel ilk SEO Repair çalıştırmasında senkronize edilir.
+                                    İlk SEO Hata Düzeltme çalıştırmasından sonra bu alan otomatik dolar.
                                 </p>
                             <?php endif; ?>
                         </div>
@@ -539,7 +558,7 @@ class KAF_Admin {
                                 $pen = round(($s['kaf_postmeta_posts'] / $s['published_posts']) * 100);
                             ?>
                                 <div class="kaf-kv">
-                                    <span class="kaf-kv-label">Mutation kapsamı</span>
+                                    <span class="kaf-kv-label">Düzeltme kapsamı</span>
                                     <span><strong><?php echo (int) $s['kaf_postmeta_posts']; ?></strong> / <?php echo (int) $s['published_posts']; ?> sayfa <em class="kaf-inline-soft">(%<?php echo $pen; ?>)</em></span>
                                 </div>
                             <?php endif; ?>
@@ -559,7 +578,7 @@ class KAF_Admin {
                             <?php if (!empty($s['last_batch']['batchId'])): ?>
                                 <div class="kaf-activity-row">
                                     <div class="kaf-activity-time"><?php echo esc_html($this->relative_time($s['last_batch']['at'] ?? '')); ?></div>
-                                    <div class="kaf-activity-id">Batch <code><?php echo esc_html($s['last_batch']['batchId']); ?></code></div>
+                                    <div class="kaf-activity-id">Çalıştırma <code><?php echo esc_html($s['last_batch']['batchId']); ?></code></div>
                                 </div>
                                 <div class="kaf-activity-stats">
                                     <span class="kaf-stat kaf-stat-success">
@@ -571,7 +590,7 @@ class KAF_Admin {
                                     </span>
                                 </div>
                             <?php else: ?>
-                                <p class="kaf-empty">Henüz mutasyon uygulanmamış. KAF Panel'de SEO Repair'i tetikledikten sonra burada batch bilgisi görünecek.</p>
+                                <p class="kaf-empty">Henüz düzeltme uygulanmamış. KAF Panel'de bu projede SEO Hata Düzeltme'yi başlattığında burada çalıştırma özeti görünecek.</p>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -581,78 +600,78 @@ class KAF_Admin {
                 <div class="kaf-section-title kaf-section-title-row">
                     <div>
                         <h2>Aktif Özellikler</h2>
-                        <p>KAF tarafından bu sitede çalışmakta olan SEO Repair modülleri.</p>
+                        <p>KAF AI'nın şu an sitende aktif olarak yürüttüğü düzeltme türleri.</p>
                     </div>
                     <a class="kaf-section-link" href="<?php echo esc_url(admin_url('admin.php?page=kaf-connector-policies')); ?>">
-                        Tüm politika detayları <span class="dashicons dashicons-arrow-right-alt2"></span>
+                        Tüm aktif kuralları gör <span class="dashicons dashicons-arrow-right-alt2"></span>
                     </a>
                 </div>
                 <div class="kaf-features">
                     <?php
                     $features = array(
                         array(
-                            'label' => 'Mutation Apply',
-                            'desc'  => 'Pixel\'in çözemediği server-side mutasyonlar (post_meta, post_content, sitemap).',
+                            'label' => 'Sayfa Düzeltmeleri',
+                            'desc'  => 'Sunucuda kalıcı uygulanan SEO düzeltmeleri (başlık, meta açıklama, schema vb.).',
                             'on'    => $s['apply_batch'],
                             'icon'  => 'dashicons-database-add',
                         ),
                         array(
-                            'label' => 'Crawler Bypass',
-                            'desc'  => 'KAF crawler\'ı cache/CDN\'e takılmadan ham içeriği görsün.',
+                            'label' => 'Tarayıcı Erişimi',
+                            'desc'  => 'KAF tarayıcısı önbellek katmanlarına takılmadan sayfanın gerçek içeriğini analiz edebilsin.',
                             'on'    => $s['crawler_bypass'],
                             'icon'  => 'dashicons-shield',
                         ),
                         array(
-                            'label' => 'Defer Scripts',
-                            'desc'  => 'Render-blocking script\'leri ertele.',
+                            'label' => 'Script Erteleme',
+                            'desc'  => 'Sayfa açılışını yavaşlatan script\'leri sona iter (hız kazancı).',
                             'on'    => $s['parse_time']['defer_scripts'],
                             'icon'  => 'dashicons-controls-forward',
                         ),
                         array(
-                            'label' => 'Preload CSS',
-                            'desc'  => 'Kritik olmayan CSS\'i preload + onload swap.',
+                            'label' => 'CSS Önyükleme',
+                            'desc'  => 'Görüntüleme için zorunlu olmayan CSS dosyalarını arka planda yükler.',
                             'on'    => $s['parse_time']['preload_non_critical_css'],
                             'icon'  => 'dashicons-art',
                         ),
                         array(
-                            'label' => 'Mixed-Content Swap',
-                            'desc'  => 'http:// kaynaklarını otomatik https://\'e çevir.',
+                            'label' => 'HTTPS Düzeltmesi',
+                            'desc'  => 'Sayfadaki güvensiz (http) bağlantıları https\'ye çevirir.',
                             'on'    => $s['parse_time']['mixed_content_swap'],
                             'icon'  => 'dashicons-lock',
                         ),
                         array(
-                            'label' => 'Indexation Rules',
-                            'desc'  => $s['indexation_rules'] . ' kural — pattern-based noindex.',
+                            'label' => 'İndeksleme Kuralları',
+                            'desc'  => $s['indexation_rules'] . ' kural — belirli URL kalıplarını arama motoru indeksinden çıkarır.',
                             'on'    => $s['indexation_rules'] > 0,
                             'icon'  => 'dashicons-filter',
                         ),
                         array(
-                            'label' => 'Link Rel Policy',
-                            'desc'  => 'External nofollow + internal strip-nofollow.',
+                            'label' => 'Link Politikası',
+                            'desc'  => 'Dış bağlantılara otomatik nofollow ekler, iç bağlantılarda gereksiz nofollow\'ı temizler.',
                             'on'    => $s['link_rel_policy'],
                             'icon'  => 'dashicons-admin-links',
                         ),
                         array(
-                            'label' => 'Hreflang',
-                            'desc'  => $s['hreflang_pages'] . ' sayfa — reciprocal hreflang + x-default.',
+                            'label' => 'Çoklu Dil (Hreflang)',
+                            'desc'  => $s['hreflang_pages'] . ' sayfa — dil/ülke alternatifleri arama motoruna doğru bildirilir.',
                             'on'    => $s['hreflang_pages'] > 0,
                             'icon'  => 'dashicons-translation',
                         ),
                         array(
-                            'label' => 'Lang Code',
-                            'desc'  => !empty($s['lang_code']) ? 'html[lang]="' . esc_html($s['lang_code']) . '"' : 'Henüz tanımlanmamış.',
+                            'label' => 'Site Dili',
+                            'desc'  => !empty($s['lang_code']) ? 'html[lang]="' . esc_html($s['lang_code']) . '" — sayfa dili etiketlendi.' : 'Henüz tanımlanmamış.',
                             'on'    => !empty($s['lang_code']),
                             'icon'  => 'dashicons-admin-site-alt3',
                         ),
                         array(
-                            'label' => 'Image Attrs',
-                            'desc'  => 'fetchpriority + critical preload.',
+                            'label' => 'Görsel Optimizasyonu',
+                            'desc'  => 'Görseller için yükleme sırası ve önceliği ayarlanır (LCP iyileştirmesi).',
                             'on'    => $s['image_attrs_active'],
                             'icon'  => 'dashicons-format-image',
                         ),
                         array(
-                            'label' => 'Redirect Rules',
-                            'desc'  => 'Trailing slash + custom 301.',
+                            'label' => 'Yönlendirme Kuralları',
+                            'desc'  => 'URL sonu eğik çizgi düzenlemesi + özel 301 yönlendirmeleri.',
                             'on'    => $s['redirect_active'],
                             'icon'  => 'dashicons-randomize',
                         ),
@@ -672,6 +691,84 @@ class KAF_Admin {
                         </div>
                     <?php endforeach; ?>
                 </div>
+
+                <?php
+                $upsell_dismissed_at = (int) get_user_meta(get_current_user_id(), 'kaf_upsell_dismissed_' . self::UPSELL_VERSION, true);
+                $upsell_hide_secs    = self::UPSELL_HIDE_DAYS * DAY_IN_SECONDS;
+                $show_upsell         = ($upsell_dismissed_at + $upsell_hide_secs) <= time();
+                if ($show_upsell):
+                ?>
+                <!-- Cross-sell: KAF Panel'de daha fazlası -->
+                <div class="kaf-card kaf-upsell" data-upsell-version="<?php echo esc_attr(self::UPSELL_VERSION); ?>">
+                    <div class="kaf-upsell-bg" aria-hidden="true"></div>
+                    <button type="button" class="kaf-upsell-close" aria-label="<?php echo esc_attr__('Bu kartı 60 gün gizle', 'kaf-connector'); ?>">
+                        <span class="dashicons dashicons-no-alt"></span>
+                    </button>
+                    <div class="kaf-upsell-content">
+                        <span class="kaf-upsell-badge">
+                            <span class="dashicons dashicons-star-filled"></span>
+                            KAF PANEL
+                        </span>
+                        <h2 class="kaf-upsell-title">SEO Hata Düzeltme, KAF Panel'in <strong>tek bir parçası</strong></h2>
+                        <p class="kaf-upsell-sub">
+                            Bu plugin sayfanın HTML'ini iyileştiriyor. KAF Panel arkada sıralama takibi, içerik üretimi, rakip analizi ve daha fazlasını çalıştırıyor.
+                        </p>
+                        <div class="kaf-upsell-features">
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-edit-large"></span>
+                                <div>
+                                    <strong>AI İçerik Üreticisi</strong>
+                                    <span>Otomatik SEO blog yazıları, şablon değil</span>
+                                </div>
+                            </div>
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-chart-area"></span>
+                                <div>
+                                    <strong>Rakip Anahtar Kelime Analizi</strong>
+                                    <span>Rakiplerinin sıralandığı her kelime</span>
+                                </div>
+                            </div>
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-search"></span>
+                                <div>
+                                    <strong>Search Console Entegrasyonu</strong>
+                                    <span>Performans + impressions akışı</span>
+                                </div>
+                            </div>
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-clipboard"></span>
+                                <div>
+                                    <strong>Teknik SEO Analizi</strong>
+                                    <span>200+ kriter, sayfa sayfa</span>
+                                </div>
+                            </div>
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-networking"></span>
+                                <div>
+                                    <strong>Backlink Market</strong>
+                                    <span>Yayıncı ağıyla doğal backlink</span>
+                                </div>
+                            </div>
+                            <div class="kaf-upsell-feature">
+                                <span class="dashicons dashicons-bell"></span>
+                                <div>
+                                    <strong>Uptime + Sıralama Takibi</strong>
+                                    <span>Erişilebilirlik + anlık sıra</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kaf-upsell-cta-row">
+                            <a class="kaf-btn kaf-btn-primary kaf-upsell-cta"
+                               href="https://kaf.simur.org/account/plans"
+                               target="_blank" rel="noopener">
+                                <span class="dashicons dashicons-arrow-up-alt"></span>
+                                Planını yükselt
+                            </a>
+                            <span class="kaf-upsell-hint">Mevcut hesabınla giriş yap, yükseltme tek tıkla.</span>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; // $show_upsell ?>
 
                 <div class="kaf-footer">
                     <p>
@@ -701,10 +798,51 @@ class KAF_Admin {
             return;
         }
 
-        update_option($this->main->option_name, $code);
-        update_option('kaf_connected_at', gmdate('c'));
-        $this->append_connection_log('connected', 'Bağlantı kuruldu (anahtar girildi).');
-        wp_send_json_success(array('message' => 'Anahtar kaydedildi. KAF Panel\'den bağlantıyı doğrula.'));
+        // KAF backend'e read-only handshake — anahtar geçerli mi + bu site uygun mu?
+        // Backend OK demeden anahtarı kaydetme; aksi halde rastgele KAF_xxx string'i veya
+        // başka bir projeye ait anahtar plugin'de yalancı yeşil mesaj üretir.
+        // NOT: backend route mount path /api/wordpress + route path /wordpress/plugin/handshake
+        // → final URL'de double-prefix var (mevcut /verify ile aynı konvansiyon).
+        $handshake = wp_remote_post('https://kaf.simur.org/api/wordpress/wordpress/plugin/handshake', array(
+            'method'  => 'POST',
+            'headers' => array('Content-Type' => 'application/json'),
+            'body'    => wp_json_encode(array(
+                'apiKey'  => $code,
+                'siteUrl' => home_url(),
+            )),
+            'timeout' => 10,
+        ));
+
+        if (is_wp_error($handshake)) {
+            wp_send_json_error('KAF Panel\'e ulaşılamadı. İnternet bağlantını kontrol et.');
+            return;
+        }
+
+        $status = wp_remote_retrieve_response_code($handshake);
+        $body   = json_decode(wp_remote_retrieve_body($handshake), true);
+        if (!is_array($body)) $body = array();
+
+        if ($status === 200 && !empty($body['ok'])) {
+            update_option($this->main->option_name, $code);
+            update_option('kaf_connected_at', gmdate('c'));
+            $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
+            wp_send_json_success(array('message' => 'Anahtar doğrulandı ve kaydedildi.'));
+            return;
+        }
+
+        $reason = isset($body['reason']) ? $body['reason'] : 'unknown';
+        $messages = array(
+            'invalid_key'      => 'Bu anahtar KAF Panel\'de bulunamadı. KAF Panel\'den yeni bir anahtar oluştur ve buraya yapıştır.',
+            'domain_mismatch'  => sprintf(
+                'Bu anahtar farklı bir proje için oluşturuldu (proje domain\'i: %s). Bu site için KAF Panel\'de ilgili projeyi açıp ayrı bir anahtar al.',
+                isset($body['expectedDomain']) ? $body['expectedDomain'] : '?'
+            ),
+            'invalid_url'      => 'Site URL\'si geçersiz görünüyor.',
+            'missing'          => 'Eksik parametre.',
+            'server_error'     => 'KAF Panel sunucusunda hata oluştu. Birkaç dakika sonra tekrar dene.',
+        );
+        $msg = isset($messages[$reason]) ? $messages[$reason] : 'Anahtar doğrulanamadı.';
+        wp_send_json_error($msg);
     }
 
     public function disconnect() {
@@ -718,6 +856,24 @@ class KAF_Admin {
         delete_option($this->main->option_name);
         delete_option('kaf_connected_at');
         $this->append_connection_log('disconnected', 'Bağlantı kesildi.');
+        wp_send_json_success();
+    }
+
+    public function upsell_dismiss() {
+        check_ajax_referer('kaf_connector_nonce', 'nonce');
+
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Yetkiniz yok.');
+            return;
+        }
+
+        $version = isset($_POST['version']) ? sanitize_text_field(wp_unslash($_POST['version'])) : '';
+        if (!preg_match('/^v[0-9]+$/', $version)) {
+            wp_send_json_error('Geçersiz versiyon.');
+            return;
+        }
+
+        update_user_meta(get_current_user_id(), 'kaf_upsell_dismissed_' . $version, time());
         wp_send_json_success();
     }
 

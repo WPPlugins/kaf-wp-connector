@@ -150,6 +150,22 @@ jQuery(document).ready(function ($) {
         });
     });
 
+    // Cross-sell upsell card — dismiss (60 gün gizle)
+    $(document).on('click', '.kaf-upsell-close', function () {
+        var $card = $(this).closest('.kaf-upsell');
+        var version = $card.data('upsell-version') || 'v1';
+        $card.fadeOut(220, function () { $card.remove(); });
+        $.ajax({
+            url: kafConnector.ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'kaf_upsell_dismiss',
+                nonce: kafConnector.nonce,
+                version: version
+            }
+        });
+    });
+
     // Anahtarı kopyala (mask'a tıklayınca)
     $('.kaf-code').on('click', function () {
         var full = $(this).attr('data-full');

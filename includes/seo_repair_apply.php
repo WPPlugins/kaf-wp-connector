@@ -22,6 +22,9 @@ if (!defined('ABSPATH')) {
 
 class KAF_SEO_Repair_Apply {
     private $main;
+    /** Mevcut apply-batch çağrısının batchId'i. apply_page_create gibi alt-method'ların
+     *  oluşturduğu post'lara `_kaf_batch_id` post_meta yazabilmesi için class scope. */
+    private $current_batch_id = null;
     const BATCH_CAP = 100;
 
     public function __construct($main) {
@@ -167,6 +170,8 @@ class KAF_SEO_Repair_Apply {
         }
 
         $batch_id = isset($body['batchId']) ? sanitize_text_field($body['batchId']) : 'batch-' . time();
+        // apply_page_create gibi alt-method'lar batchId'i `_kaf_batch_id` post_meta'sına yazsın diye sakla.
+        $this->current_batch_id = $batch_id;
 
         $results = array();
         $categories = array(
@@ -381,6 +386,11 @@ class KAF_SEO_Repair_Apply {
 
         array_unshift($hist, $entry);
 
+        // T15: 7-gün retention — eski batch history'sini inline temizle. Restore window
+        // backend'de de ROLLBACK_WINDOW_DAYS=7. WP DB şişmesin: rollback edilemeyecek
+        // batch'leri taşımanın anlamı yok.
+        $hist = self::prune_history_inline($hist);
+
         // autoload=false zorunlu — büyüdükçe her admin sayfasında belleğe alınmasın.
         update_option('kaf_mutation_history', wp_json_encode($hist), false);
 
@@ -388,6 +398,131 @@ class KAF_SEO_Repair_Apply {
         if (class_exists('KAF_History')) {
             KAF_History::invalidate_cache();
         }
+    }
+
+    // T15 — 7-gün retention helper. Hem record_history sırasında hem restore_batch
+    // sırasında çağrılır; iso8601 'at' alanı eski olanları çıkarır. Eski entry'ler
+    // zaten backend ROLLBACK_WINDOW_DAYS=7 sonrası listRollbackBatches'te de listelenmez.
+    public static function prune_history_inline($hist) {
+        if (!is_array($hist)) return array();
+        $cutoff = time() - (7 * 86400);
+        $out = array();
+        foreach ($hist as $entry) {
+            if (!is_array($entry)) continue;
+            $at = isset($entry['at']) ? strtotime($entry['at']) : 0;
+            if ($at <= 0 || $at >= $cutoff) {
+                $out[] = $entry; // taze (veya parse edilemezse korumacı tut)
+            }
+        }
+        return $out;
+    }
+
+    // T15 — restore-batch handler. Backend wordpressApplyQueue 'revert-batch' job'undan
+    // gelir. batchId'ye ait 'before' değerlerini kaf_mutation_history'den okuyup
+    // post_meta/post_column'a geri yazar. 7-gün retention; eski batch'ler reddedilir.
+    //
+    // Kapsam (T15 ilk tur, 9 post-bound kategori):
+    //   titles, descriptions, og_titles, og_descriptions, canonicals, meta_robots,
+    //   headings, image_alts, schemas + post_slug, content_body
+    // Kapsam dışı (kalıcı, restore edilmiyor):
+    //   security_headers, custom_css, business_info, page_create, removals,
+    //   image_loading*, hreflang_self, lang_code, url_redirects, meta_injects
+    //   → "skipped_unsupported_category" sayacında raporlanır.
+    public function restore_batch($request) {
+        $body = is_array($request) ? $request : (method_exists($request, 'get_json_params') ? $request->get_json_params() : array());
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', 'JSON body bekleniyor.', array('status' => 400));
+        }
+        $batch_id = isset($body['batchId']) ? sanitize_text_field((string) $body['batchId']) : '';
+        if ($batch_id === '') {
+            return new WP_Error('invalid_batch', 'batchId zorunlu.', array('status' => 400));
+        }
+
+        $raw  = get_option('kaf_mutation_history', '');
+        $hist = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();
+        if (!is_array($hist)) $hist = array();
+
+        // Inline 7-gün cleanup (eski batch'ler düştürülür ki tekrar restore denenmesin)
+        $hist = self::prune_history_inline($hist);
+
+        $supported = self::$meta_field_map; // titles, descriptions, og_*, canonicals, meta_robots, headings, image_alts, schemas
+        $restored = 0;
+        $skipped_no_data = 0;
+        $skipped_unsupported = 0;
+        $matched = false;
+        $remaining = array();
+
+        foreach ($hist as $entry) {
+            $eid = isset($entry['batchId']) ? (string) $entry['batchId'] : '';
+            if ($eid !== $batch_id) {
+                $remaining[] = $entry;
+                continue;
+            }
+            $matched = true;
+            $pages = isset($entry['pages']) && is_array($entry['pages']) ? $entry['pages'] : array();
+
+            foreach ($pages as $page) {
+                $post_id = isset($page['post_id']) ? intval($page['post_id']) : 0;
+                if ($post_id <= 0) continue;
+                $muts = isset($page['mutations']) && is_array($page['mutations']) ? $page['mutations'] : array();
+
+                foreach ($muts as $mut) {
+                    $cat = isset($mut['category']) ? (string) $mut['category'] : '';
+                    $before = array_key_exists('before', $mut) ? $mut['before'] : null;
+
+                    if ($before === null) { $skipped_no_data++; continue; }
+
+                    if ($cat === 'post_slug') {
+                        wp_update_post(array('ID' => $post_id, 'post_name' => sanitize_title((string) $before)));
+                        $restored++;
+                        continue;
+                    }
+                    if ($cat === 'content_body') {
+                        wp_update_post(array('ID' => $post_id, 'post_content' => (string) $before));
+                        $restored++;
+                        continue;
+                    }
+                    if (isset($supported[$cat])) {
+                        $meta_key = $supported[$cat];
+                        if ($before === '' || $before === null) {
+                            delete_post_meta($post_id, $meta_key);
+                        } else {
+                            update_post_meta($post_id, $meta_key, $before);
+                        }
+                        // titles/descriptions üçüncü-parti SEO plugin alanlarına da yansıt
+                        if ($cat === 'titles') {
+                            update_post_meta($post_id, '_yoast_wpseo_title', $before);
+                            update_post_meta($post_id, 'rank_math_title', $before);
+                            update_post_meta($post_id, '_aioseo_title', $before);
+                        } elseif ($cat === 'descriptions') {
+                            update_post_meta($post_id, '_yoast_wpseo_metadesc', $before);
+                            update_post_meta($post_id, 'rank_math_description', $before);
+                            update_post_meta($post_id, '_aioseo_description', $before);
+                        }
+                        $restored++;
+                        continue;
+                    }
+                    // Kapsam dışı kategori (security_headers, custom_css, business_info, page_create, vs)
+                    $skipped_unsupported++;
+                }
+            }
+            // Bu batch entry'sini history'den çıkar (rollback tek seferlik) — remaining'e koymuyoruz
+        }
+
+        update_option('kaf_mutation_history', wp_json_encode($remaining), false);
+
+        if (class_exists('KAF_History')) {
+            KAF_History::invalidate_cache();
+        }
+
+        return array(
+            'success' => true,
+            'batchId' => $batch_id,
+            'matched' => $matched,
+            'restored' => $restored,
+            'skipped_no_data' => $skipped_no_data,
+            'skipped_unsupported' => $skipped_unsupported,
+        );
     }
 
     // Backend `_meta: { autonomousMode, activeMode, enabled }` gönderirse plugin tarafına
@@ -638,6 +773,10 @@ class KAF_SEO_Repair_Apply {
     // Idempotent: aynı slug varsa skip (duplicate yaratma).
     private function apply_page_create($rows) {
         $applied = 0; $skipped = 0; $errors = array();
+        // KAF backend Auto SEO Blog publisher'ın yarattığı post'un permalink'ini job'a yazabilmesi
+        // için her oluşturulan post'un `id`, `url`, `edit_url` bilgisini response'a ekleriz.
+        // Response'un en sonunda `created` key'i olarak döner.
+        $created = array();
         foreach ($rows as $row) {
             $title = sanitize_text_field($row['title'] ?? '');
             $content = wp_kses_post($row['content'] ?? '');
@@ -684,6 +823,11 @@ class KAF_SEO_Repair_Apply {
             // Kaf marker — bu sayfayı KAF'ın oluşturduğunu işaretle (audit/rollback için)
             update_post_meta($new_id, '_kaf_auto_created', 1);
             update_post_meta($new_id, '_kaf_auto_created_at', current_time('mysql'));
+            // Hangi apply-batch'ten geldi — KAF AI İçerikleri admin sayfası "Batch / Kaynak"
+            // kolonunda gösterir (auto-seo-blog-XYZ veya başka batch prefix'leri).
+            if (!empty($this->current_batch_id)) {
+                update_post_meta($new_id, '_kaf_batch_id', $this->current_batch_id);
+            }
 
             // Kategori bağla — sadece geçerli term_id'leri (term_exists kontrolü).
             // post_type='post' için 'category', 'page' için kategori taxonomy yok → atla.
@@ -719,9 +863,20 @@ class KAF_SEO_Repair_Apply {
                 }
             }
 
+            // Post oluşturuldu; permalink + edit URL'i response'a kaydet (KAF panel deep-link için).
+            // get_edit_post_link admin user context gerektirir (REST handler'da boş döner) →
+            // admin_url ile manuel kuruyoruz; sürekli çalışır.
+            $created[] = array(
+                'id' => (int) $new_id,
+                'url' => get_permalink($new_id) ?: '',
+                'edit_url' => admin_url("post.php?post={$new_id}&action=edit"),
+                'status' => $status,
+                'slug' => $slug,
+            );
+
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'created' => $created);
     }
 
     // FAZ 2.9 — url_redirects: site-level URL normalization toggle flags

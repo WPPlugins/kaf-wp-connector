@@ -1,6 +1,6 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/history.php
-// KAF Connector — Mutation Geçmişi alt-menü sayfası.
+// KAF Connector — Düzeltme Geçmişi alt-menü sayfası.
 // İki görünüm:
 //   - URL bazlı (varsayılan): her URL bir satır, uygulanan kategoriler + son düzenleme
 //   - Kategori bazlı: kategori seç → o kategorinin uygulandığı URL listesi
@@ -97,8 +97,8 @@ class KAF_History {
     public function add_submenu() {
         add_submenu_page(
             'kaf-connector',
-            'Mutation Geçmişi',
-            'Mutation Geçmişi',
+            'Düzeltme Geçmişi',
+            'Düzeltme Geçmişi',
             'manage_options',
             'kaf-connector-history',
             array($this, 'render_page')
@@ -267,13 +267,13 @@ class KAF_History {
                     <a href="<?php echo esc_url($back_url); ?>" class="kaf-back">
                         <span class="dashicons dashicons-arrow-left-alt2"></span> KAF Connector
                     </a>
-                    <h1>Mutation Geçmişi</h1>
+                    <h1>Düzeltme Geçmişi</h1>
                     <p class="kaf-history-sub">
-                        KAF AI bu siteye <strong><?php echo (int) $total_changes; ?></strong> düzeltme uyguladı
-                        — <strong><?php echo (int) $total_urls; ?></strong> sayfa ·
+                        KAF AI bu siteye <strong><?php echo (int) $total_changes; ?></strong> düzeltme uyguladı —
+                        <strong><?php echo (int) $total_urls; ?></strong> sayfa ·
                         <strong><?php echo (int) $total_cats; ?></strong> kategori ·
                         <strong><?php echo (int) $total_batches; ?></strong> çalıştırma.
-                        Manuel yapsaydın <strong><?php echo esc_html(self::format_duration($total_minutes)); ?></strong> harcardın.
+                        Bunu elle yapmak <strong><?php echo esc_html(self::format_duration($total_minutes)); ?></strong> sürerdi.
                     </p>
                 </div>
                 <div class="kaf-history-tabs" role="tablist">
@@ -295,7 +295,7 @@ class KAF_History {
                     <div class="kaf-card-body">
                         <p class="kaf-empty kaf-empty-lg">
                             <span class="dashicons dashicons-info-outline"></span>
-                            Henüz mutation uygulanmamış. KAF Panel'de SEO Repair'i tetikledikten sonra burada düzenlenen sayfalar listelenecek.
+                            Henüz düzeltme uygulanmamış. KAF Panel'de SEO Hata Düzeltme'yi başlattığında düzenlenen sayfalar burada görünür.
                         </p>
                     </div>
                 </div>
@@ -382,11 +382,11 @@ class KAF_History {
             <table class="kaf-table">
                 <thead>
                     <tr>
-                        <th class="kaf-col-page kaf-th-tip" data-tooltip="WordPress'teki post veya page'in başlığı ve permalink URL'i. Linke tıklayınca canlıda açılır.">Sayfa</th>
-                        <th class="kaf-col-cats kaf-th-tip" data-tooltip="KAF'ın bu sayfada uyguladığı SEO mutasyon kategorileri. Her chip bir kategori — örneğin Title, Meta Description, Schema gibi.">Uygulanan Kategoriler</th>
-                        <th class="kaf-col-stats kaf-th-tip" data-tooltip="Bu sayfada şimdiye dek uygulanmış toplam mutasyon sayısı + bu sayfanın yer aldığı çalıştırma (batch) sayısı.">Toplam</th>
-                        <th class="kaf-col-saved kaf-th-tip" data-tooltip="Aynı düzeltmeleri manuel yapsaydın bir SEO uzmanının yaklaşık ne kadar zamanını alırdı. Kategori başına ortalama insan iş yükünden hesaplanır.">Kazandırdığı Süre</th>
-                        <th class="kaf-col-time kaf-th-tip" data-tooltip="KAF'ın bu sayfaya en son ne zaman mutasyon uyguladığı. Aşağıda hassas tarih ve saat de yazılır.">Son Düzenleme</th>
+                        <th class="kaf-col-page kaf-th-tip" data-tooltip="WordPress'teki sayfanın veya yazının başlığı ve URL'i. Linke tıklayınca canlıda açılır.">Sayfa</th>
+                        <th class="kaf-col-cats kaf-th-tip" data-tooltip="KAF AI'nın bu sayfada uyguladığı SEO düzeltme kategorileri. Her etiket bir kategori — örneğin Title, Meta Açıklama, Schema gibi.">Uygulanan Kategoriler</th>
+                        <th class="kaf-col-stats kaf-th-tip" data-tooltip="Bu sayfada bugüne kadar uygulanmış toplam düzeltme sayısı ve bu sayfanın yer aldığı çalıştırma sayısı.">Toplam</th>
+                        <th class="kaf-col-saved kaf-th-tip" data-tooltip="Aynı düzeltmeleri elle yapsaydınız bir SEO uzmanının yaklaşık ne kadar zamanını alırdı. Kategori başına ortalama iş yükü tahmininden hesaplanır.">Kazandırdığı Süre</th>
+                        <th class="kaf-col-time kaf-th-tip" data-tooltip="KAF AI'nın bu sayfaya en son ne zaman düzeltme uyguladığı. Aşağıda kesin tarih ve saat de yer alır.">Son Düzenleme</th>
                         <th class="kaf-col-detail"></th>
                     </tr>
                 </thead>
@@ -419,7 +419,7 @@ class KAF_History {
                             </td>
                             <td class="kaf-col-stats">
                                 <div class="kaf-stat-num"><?php echo (int) $row['total_changes']; ?></div>
-                                <div class="kaf-stat-sub"><?php echo (int) $row['batch_count']; ?> batch</div>
+                                <div class="kaf-stat-sub"><?php echo (int) $row['batch_count']; ?> çalıştırma</div>
                             </td>
                             <td class="kaf-col-saved">
                                 <div class="kaf-saved-num"><?php echo esc_html(self::format_duration((int) $row['minutes_saved'])); ?></div>
@@ -453,7 +453,7 @@ class KAF_History {
         ?>
         <div class="kaf-section-title">
             <h2>Kategori seç</h2>
-            <p>Her kart, KAF tarafından bu siteye uygulanmış mutation kategorilerinden birini gösterir.</p>
+            <p>Her kart, KAF AI'nın bu siteye uyguladığı bir düzeltme kategorisini gösterir.</p>
         </div>
         <div class="kaf-cat-grid">
             <?php foreach ($by_category as $cat => $urls):
@@ -568,7 +568,7 @@ class KAF_History {
             <div class="kaf-history-head">
                 <div>
                     <a href="<?php echo esc_url($back_url); ?>" class="kaf-back">
-                        <span class="dashicons dashicons-arrow-left-alt2"></span> Mutation Geçmişi
+                        <span class="dashicons dashicons-arrow-left-alt2"></span> Düzeltme Geçmişi
                     </a>
                     <?php if ($page_meta): ?>
                         <h1><?php echo esc_html($page_meta['title'] ?: '#' . $post_id); ?></h1>
@@ -578,7 +578,7 @@ class KAF_History {
                                     <span class="dashicons dashicons-external"></span><?php echo esc_html($page_meta['url']); ?>
                                 </a> ·
                             <?php endif; ?>
-                            <strong><?php echo count($events); ?></strong> mutation kaydı
+                            <strong><?php echo count($events); ?></strong> düzeltme kaydı
                         </p>
                     <?php else: ?>
                         <h1>Sayfa #<?php echo (int) $post_id; ?></h1>
@@ -591,7 +591,7 @@ class KAF_History {
                 <div class="kaf-card"><div class="kaf-card-body">
                     <p class="kaf-empty kaf-empty-lg">
                         <span class="dashicons dashicons-info-outline"></span>
-                        Bu sayfa için henüz mutation kaydı yok.
+                        Bu sayfa için henüz düzeltme kaydı yok.
                     </p>
                 </div></div>
             <?php else:
@@ -615,7 +615,7 @@ class KAF_History {
                                     <?php echo esc_html($rel_time); ?>
                                 </span>
                                 <?php if (!empty($ev['batchId'])): ?>
-                                    <span class="kaf-event-batch">batch <code><?php echo esc_html($ev['batchId']); ?></code></span>
+                                    <span class="kaf-event-batch">çalıştırma <code><?php echo esc_html($ev['batchId']); ?></code></span>
                                 <?php endif; ?>
                                 <span class="kaf-event-actions">
                                     <?php if ($wp_edit_url): ?>
@@ -638,8 +638,8 @@ class KAF_History {
                             <?php if ($ev['no_diff']): ?>
                                 <div class="kaf-event-empty">
                                     <span class="dashicons dashicons-info-outline"></span>
-                                    Bu mutation eski sürümle uygulandığı için before/after kaydı yok.
-                                    Yeni mutation'lar otomatik diff ile gelecek.
+                                    Bu düzeltme eski plugin sürümünde uygulandığı için öncesi/sonrası kaydı yok.
+                                    Yeni düzeltmeler otomatik diff'le gelecek.
                                 </div>
                             <?php else: ?>
                                 <?php $this->render_diff($ev['category'], $ev['before'], $ev['after']); ?>

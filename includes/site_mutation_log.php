@@ -4,7 +4,7 @@
 // `kaf_*` option'larındaki değişiklikleri (redirect_rules, security_headers, custom_css,
 // hreflang_map, indexation_rules, link_rel_policy, parse_time_config, image_attrs,
 // image_loading_policy, lang_code, robots_txt_content, sitemap_urls, removals) before/after
-// olarak yakalar ve `kaf_site_mutation_log` option'a yazar. Site Politika Geçmişi alt-menüsü
+// olarak yakalar ve `kaf_site_mutation_log` option'a yazar. Kural Değişiklikleri alt-menüsü
 // bu log'u render eder.
 
 if (!defined('ABSPATH')) {
@@ -44,8 +44,8 @@ class KAF_Site_Mutation_Log {
     public function add_submenu() {
         add_submenu_page(
             'kaf-connector',
-            'Site Politika Geçmişi',
-            'Site Politika Geçmişi',
+            'Kural Değişiklikleri',
+            'Kural Değişiklikleri',
             'manage_options',
             'kaf-connector-site-log',
             array($this, 'render_page')
@@ -140,10 +140,10 @@ class KAF_Site_Mutation_Log {
                     <a href="<?php echo esc_url($back_url); ?>" class="kaf-back">
                         <span class="dashicons dashicons-arrow-left-alt2"></span> KAF Connector
                     </a>
-                    <h1>Site Politika Geçmişi</h1>
+                    <h1>Kural Değişiklikleri</h1>
                     <p class="kaf-history-sub">
-                        Site genelindeki KAF konfigürasyon değişikliklerinin <strong><?php echo count($log_full); ?></strong> kayıtlı olayı.
-                        Post-bazlı mutasyonlardan farklı olarak burada robots.txt, sitemap, redirect kuralları gibi <strong>tüm siteyi etkileyen</strong> değişimler kronolojik diff olarak görünür.
+                        Site genelindeki KAF kural değişikliklerinin <strong><?php echo count($log_full); ?></strong> kayıtlı olayı.
+                        Sayfa bazlı düzeltmelerden farklı olarak burada robots.txt, sitemap, yönlendirme kuralları gibi <strong>tüm siteyi etkileyen</strong> değişiklikler kronolojik öncesi/sonrası karşılaştırmasıyla listelenir.
                     </p>
                 </div>
             </div>
@@ -152,7 +152,7 @@ class KAF_Site_Mutation_Log {
                 <div class="kaf-card"><div class="kaf-card-body">
                     <p class="kaf-empty kaf-empty-lg">
                         <span class="dashicons dashicons-info-outline"></span>
-                        Henüz site-level değişiklik kaydı yok.
+                        Henüz site geneli kural değişikliği kaydedilmemiş.
                     </p>
                 </div></div>
             <?php else: ?>
