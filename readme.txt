@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,10 @@ Yes, all communications between your WordPress site and the KAF platform are enc
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.1 =
+* **Bug fix — "Sayfa Düzeltmeleri AKTİF" sahte sinyali:** Admin status panelindeki "Aktif Özellikler" kartlarından "Sayfa Düzeltmeleri" ve health endpoint'in `features.apply_batch` flag'i `class_exists('KAF_SEO_Repair_Apply')` okuyordu — class plugin boot'unda her zaman load olduğu için sürekli `true` dönüyordu, SEO Repair kapalıyken bile "AKTİF" görünüyordu. Doğru SSoT olan KAF panel sync'inden gelen `kaf_repair_state.enabled`'a bağlandı. SEO Repair açılıp ilk batch koşulduktan sonra panel'den enabled flag'i akar; öncesinde "PASİF" görünür.
+* **Bağlantı yokken alt menü gizlendi:** Düzeltme Geçmişi / Aktif Kurallar / KAF AI İçerikleri / Kural Değişiklikleri alt menüleri bağlantı kurulmadan da görünüyordu. Bağlanmamış sitede içerik zaten boş; kullanıcı bağlanma kartına yönlendirilirken alt menüler kafa karıştırıcıydı. `add_submenu()` ilk satırda `kaf_connection_code` boşsa erken return — bağlantı sonrası tekrar görünür.
 
 = 1.4.0 =
 * **KAF Website Management (Site Yönetim Modülü):** Yeni endpoint grubu `kaf/v1/manage/*`. KAF panel artık WordPress sitesinin kullanıcılarını listeleyebilir/yönetebilir ve "WP Admin'e Git" şifresiz girişi (HMAC SSO) destekler.

@@ -53,12 +53,17 @@ class KAF_Health {
         $last_batch_raw = get_option($this->last_batch_option, '');
         $last_batch = !empty($last_batch_raw) ? (json_decode($last_batch_raw, true) ?: null) : null;
 
+        // SSoT: panel sync'inden gelen kaf_repair_state. class_exists yanlıştı —
+        // KAF_SEO_Repair_Apply plugin boot'unda her zaman load ediliyor (admin.php fix ile aynı).
+        $repair_state_raw = get_option('kaf_repair_state', '');
+        $repair_state = !empty($repair_state_raw) ? (json_decode($repair_state_raw, true) ?: null) : null;
+
         return new WP_REST_Response(array(
             'success' => true,
             'plugin_version' => $plugin_data['Version'] ?? 'unknown',
             'wordpress_version' => get_bloginfo('version'),
             'features' => array(
-                'apply_batch' => class_exists('KAF_SEO_Repair_Apply'),
+                'apply_batch' => !empty($repair_state['enabled']),
                 'crawler_bypass_token_configured' => !empty(get_option('kaf_project_token')),
                 'parse_time_filters' => array(
                     'defer_scripts' => !empty($parse_cfg['defer_scripts']),

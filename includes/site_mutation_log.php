@@ -42,6 +42,7 @@ class KAF_Site_Mutation_Log {
     }
 
     public function add_submenu() {
+        if (empty(get_option('kaf_connection_code'))) return;
         add_submenu_page(
             'kaf-connector',
             'Kural Değişiklikleri',

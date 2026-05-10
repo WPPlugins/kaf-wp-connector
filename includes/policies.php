@@ -17,6 +17,7 @@ class KAF_Policies {
     }
 
     public function add_submenu() {
+        if (empty(get_option('kaf_connection_code'))) return;
         add_submenu_page(
             'kaf-connector',
             'Aktif Kurallar',

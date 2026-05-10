@@ -163,7 +163,12 @@ class KAF_Admin {
             'site_name'          => get_bloginfo('name'),
             'site_url'           => get_site_url(),
             'crawler_bypass'     => !empty(get_option('kaf_project_token')),
-            'apply_batch'        => class_exists('KAF_SEO_Repair_Apply'),
+            // Panel'deki SEO Repair toggle'ı SSoT — `kaf_repair_state` option'ı backend
+            // applyBatchMeta._meta push'ı ile dolar. class_exists kullanmak yanlıştı:
+            // KAF_SEO_Repair_Apply plugin boot'unda her zaman load ediliyor (KAF_Connector.php:26),
+            // bu nedenle plugin aktifse hep true dönüyordu — SEO Repair kapalı projelerde
+            // "Sayfa Düzeltmeleri AKTİF" sahte sinyali veriyordu.
+            'apply_batch'        => !empty($repair_state['enabled']),
             'parse_time'         => array(
                 'defer_scripts'             => !empty($parse_cfg['defer_scripts']),
                 'preload_non_critical_css'  => !empty($parse_cfg['preload_non_critical_css']),

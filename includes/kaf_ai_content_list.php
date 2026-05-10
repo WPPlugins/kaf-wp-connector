@@ -29,6 +29,7 @@ class KAF_AI_Content_List {
     }
 
     public function add_submenu() {
+        if (empty(get_option('kaf_connection_code'))) return;
         add_submenu_page(
             'kaf-connector',
             'KAF AI İçerikleri',

@@ -95,6 +95,9 @@ class KAF_History {
     }
 
     public function add_submenu() {
+        // Bağlantı yoksa alt menü görünmesin — bağlanmamış sitede içerik boş zaten,
+        // user-facing menüde dolaşmak kafa karıştırıcı (admin.php ana sayfaya bağlanma akışı).
+        if (empty(get_option('kaf_connection_code'))) return;
         add_submenu_page(
             'kaf-connector',
             'Düzeltme Geçmişi',
