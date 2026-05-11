@@ -12,8 +12,30 @@ class KAF_API {
         
         // REST API endpoint'leri için action
         add_action('rest_api_init', array($this, 'register_rest_routes'));
+
+        // Başka bir eklenti veya functions.php REST API'yi tamamen kapattıysa
+        // KAF kendi namespace'ini (kaf/v1) bu engellemeden muaf tutar.
+        // PHP_INT_MAX önceliği: diğer tüm hook'lardan SONRA çalışır.
+        // Sadece /wp-json/kaf/ yolunu etkiler, sitenin geri kalanına dokunmaz.
+        add_filter('rest_authentication_errors', array($this, 'allow_kaf_namespace_through'), PHP_INT_MAX);
     }
-    
+
+    /**
+     * REST API genel olarak kapalı olsa bile KAF namespace'ine izin ver.
+     * Siteye gelen isteğin /wp-json/kaf/ için olup olmadığını kontrol eder;
+     * evet ise rest_disabled hatasını null (geç) ile geçersiz kılar.
+     */
+    public function allow_kaf_namespace_through($result) {
+        if (!is_wp_error($result)) {
+            return $result;
+        }
+        $request_uri = $_SERVER['REQUEST_URI'] ?? '';
+        if (strpos($request_uri, '/wp-json/kaf/') !== false) {
+            return null; // KAF isteği — engeli kaldır
+        }
+        return $result; // KAF değil — diğer engelleme kararlarına dokunma
+    }
+
     // REST API rotalarını kaydet
     public function register_rest_routes() {
         // İçerik oluşturma endpoint'i

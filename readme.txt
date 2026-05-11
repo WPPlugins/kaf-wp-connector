@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,9 @@ Yes, all communications between your WordPress site and the KAF platform are enc
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.2 =
+* **Bug fix — REST API kapalı sitelerde bağlantı kurulamıyordu:** Bir güvenlik eklentisi veya `functions.php` kodu WordPress REST API'yi tamamen kapattığında, KAF `/wp-json/kaf/` namespace'ine gelen istekler de engelleniyordu. Plugin artık `rest_authentication_errors` hook'unu en yüksek öncelikle (`PHP_INT_MAX`) bağlayarak kendi namespace'ini bu engellemeden muaf tutar; site genelinde REST API kapalı kalır, yalnızca KAF endpoint'leri çalışır. E2E test: mu-plugin ile `rest_disabled` simüle edildi, KAF verify endpoint'i 200 döndürdü, `/wp-json/` root'u 403 vermeye devam etti.
 
 = 1.4.1 =
 * **Bug fix — "Sayfa Düzeltmeleri AKTİF" sahte sinyali:** Admin status panelindeki "Aktif Özellikler" kartlarından "Sayfa Düzeltmeleri" ve health endpoint'in `features.apply_batch` flag'i `class_exists('KAF_SEO_Repair_Apply')` okuyordu — class plugin boot'unda her zaman load olduğu için sürekli `true` dönüyordu, SEO Repair kapalıyken bile "AKTİF" görünüyordu. Doğru SSoT olan KAF panel sync'inden gelen `kaf_repair_state.enabled`'a bağlandı. SEO Repair açılıp ilk batch koşulduktan sonra panel'den enabled flag'i akar; öncesinde "PASİF" görünür.
