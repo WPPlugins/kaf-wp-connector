@@ -831,6 +831,12 @@ class KAF_Admin {
             update_option($this->main->option_name, $code);
             update_option('kaf_connected_at', gmdate('c'));
             $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
+            // v1.4.4 — bağlantı sonrası plugin kendisini WP auto-update listesine ekler.
+            // Activation hook yeni kurulumda zaten tetiklenir; bu çağrı eski kurulu ama
+            // henüz bağlanmamış olanları yakalar. Idempotent.
+            if (function_exists('kaf_self_enable_auto_update')) {
+                kaf_self_enable_auto_update();
+            }
             wp_send_json_success(array('message' => 'Anahtar doğrulandı ve kaydedildi.'));
             return;
         }

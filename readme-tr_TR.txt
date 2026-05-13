@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,12 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.4 =
+* **Otomatik güncelleme varsayılan açık:** KAF Connector, eklenti etkinleştirildiğinde ve KAF Panel'le bağlantı kurulduğunda kendisini WordPress'in otomatik güncelleme listesine ekler. Yeni sürümler arka planda sessizce kurulur; istediğiniz zaman WP yönetici → Eklentiler sayfasından otomatik güncellemeyi kapatabilirsiniz. Hâlihazırda kurulu sitelerde davranış, panele yeniden bağlanıldığı an devreye girer.
+
+= 1.4.3 =
+* **Yeni apply-batch kategorisi — `post_status_update`:** Mevcut bir yazının içeriğine dokunmadan durumunu değiştirir (`draft` → `publish` vb.). Auto SEO Blog'un "WordPress'te Yayınla" tek tıklık aksiyonunu besler. Yanıt aynı yazının güncel kalıcı bağlantısını döner.
 
 = 1.4.2 =
 * **Hata düzeltme — REST API kapalı sitelerde bağlantı kurulamıyordu:** Bir güvenlik eklentisi ya da `functions.php` kodu WordPress REST API'yi tamamen kapattığında KAF'ın `/wp-json/kaf/` namespace'ine gelen istekler de engelleniyordu. Eklenti artık `rest_authentication_errors` kancasını en yüksek öncelikle (`PHP_INT_MAX`) bağlayarak kendi namespace'ini bu engellemeden muaf tutar; site genelinde REST API kapalı kalır, yalnızca KAF endpoint'leri çalışır.

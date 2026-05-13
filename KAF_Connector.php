@@ -3,7 +3,7 @@
 Plugin Name: KAF WP Connector
 Plugin URI: https://kaf.simur.org/plugins/wordpress
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.3
+Version: 1.4.4
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -173,3 +173,23 @@ class KAF_Connector {
 
 // Plugin'i başlat
 $kaf_connector = new KAF_Connector();
+
+/**
+ * v1.4.4 — KAF Connector kendisini WP'nin native auto-update listesine ekler.
+ * Bu sayede gelecek SVN release'lerinde site sahibi elle "Enable auto-updates"
+ * tıklamasa bile plugin otomatik güncellenir. Kullanıcı WP-admin → Plugins
+ * sayfasından her zaman "Disable auto-updates" linki ile kapatabilir.
+ *
+ * Idempotent: zaten listede ise dokunmaz. Activation hook (yeni kurulum) +
+ * verify_connection success (mevcut kurulum) iki noktada çağrılır.
+ */
+function kaf_self_enable_auto_update() {
+    $self = plugin_basename(__FILE__); // örn. "kaf-wp-connector/KAF_Connector.php"
+    $list = (array) get_site_option('auto_update_plugins', array());
+    if (!in_array($self, $list, true)) {
+        $list[] = $self;
+        update_site_option('auto_update_plugins', $list);
+    }
+}
+
+register_activation_hook(__FILE__, 'kaf_self_enable_auto_update');

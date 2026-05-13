@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.4 =
+* **Auto-update enabled by default:** KAF Connector now adds itself to the WordPress core auto-update list on activation and on successful KAF Panel connection. Future releases install silently in the background; users can still disable auto-updates from the WP-admin Plugins page at any time. Existing installations gain this behavior the moment they (re)connect to KAF Panel.
 
 = 1.4.3 =
 * **New apply-batch category — `post_status_update`:** Flip an existing post's status (e.g. `draft` → `publish`) without touching its content. Body shape: `{post_status_update:[{id, status:'publish'|'draft'|'private'}]}`. Idempotent (no-op when the post is already in the target status) and returns a fresh permalink in `updated:[{id,url,edit_url,status}]`. Powers the KAF panel's one-click "Publish on WordPress" action for Auto SEO Blog drafts.
