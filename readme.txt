@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.5 =
+* **Auto-update self-enable now covers silent updates:** v1.4.4 added the plugin to WordPress's auto-update list only on activation and on KAF Panel reconnection. WordPress does not fire the activation hook on background plugin updates ("Update Now" or auto-update), so sites that updated silently never had auto-updates turned on. The self-enable call now also runs on every `init` (idempotent — does nothing if already enabled), guaranteeing the next admin page load after any update enables auto-updates if it was missing.
 
 = 1.4.4 =
 * **Auto-update enabled by default:** KAF Connector now adds itself to the WordPress core auto-update list on activation and on successful KAF Panel connection. Future releases install silently in the background; users can still disable auto-updates from the WP-admin Plugins page at any time. Existing installations gain this behavior the moment they (re)connect to KAF Panel.

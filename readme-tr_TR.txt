@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.5 =
+* **Otomatik güncelleme self-enable artık sessiz güncellemeleri de kapsıyor:** v1.4.4'te eklentinin otomatik güncelleme listesine kendini eklemesi yalnızca aktivasyon ve KAF Panel'e yeniden bağlanma anlarında çalışıyordu. WordPress, eklenti güncellemelerinde (manuel "Şimdi Güncelle" veya otomatik) aktivasyon kancasını tetiklemediği için sessizce güncellenen siteler hâlâ kendi otomatik güncellemelerini açamamış oluyordu. Self-enable çağrısı artık her `init` action'ında da çalışır (idempotent — listede zaten varsa dokunmaz); herhangi bir güncellemeden sonraki ilk WP yönetici sayfası açılışında otomatik güncelleme aktif olur.
 
 = 1.4.4 =
 * **Otomatik güncelleme varsayılan açık:** KAF Connector, eklenti etkinleştirildiğinde ve KAF Panel'le bağlantı kurulduğunda kendisini WordPress'in otomatik güncelleme listesine ekler. Yeni sürümler arka planda sessizce kurulur; istediğiniz zaman WP yönetici → Eklentiler sayfasından otomatik güncellemeyi kapatabilirsiniz. Hâlihazırda kurulu sitelerde davranış, panele yeniden bağlanıldığı an devreye girer.
