@@ -3,7 +3,7 @@
 Plugin Name: KAF WP Connector
 Plugin URI: https://kaf.simur.org/plugins/wordpress
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.2
+Version: 1.4.3
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector

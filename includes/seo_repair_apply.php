@@ -200,6 +200,7 @@ class KAF_SEO_Repair_Apply {
             // FAZ 2.9 — C-class Phase B (LLM content rewrite — 37 kod ortak altyapı)
             'content_body'         => 'apply_content_body',
             'page_create'          => 'apply_page_create',
+            'post_status_update'   => 'apply_post_status_update',
             // FAZ 2.9 — C-class Phase C (yapılabilir "kapsam dışı" — 8 kod)
             'security_headers'     => 'apply_security_headers',
             'custom_css'           => 'apply_custom_css',
@@ -877,6 +878,45 @@ class KAF_SEO_Repair_Apply {
             $applied++;
         }
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'created' => $created);
+    }
+
+    // Auto SEO Blog — mevcut WP post'unun post_status'ünü günceller (draft → publish vb.).
+    // Body: {post_status_update: [{id: <post_id>, status: 'publish'|'draft'|'private'}]}
+    // Response: updated:[{id, url, edit_url, status}] — backend write-back wpPostUrl + status'i job'a yazsın diye.
+    private function apply_post_status_update($rows) {
+        $applied = 0; $skipped = 0; $errors = array();
+        $updated = array();
+        foreach ($rows as $row) {
+            $post_id = isset($row['id']) ? (int) $row['id'] : 0;
+            $status = isset($row['status']) && in_array($row['status'], array('publish','draft','private'), true) ? $row['status'] : '';
+            if ($post_id <= 0 || $status === '') { $skipped++; continue; }
+            $post = get_post($post_id);
+            if (!$post) { $skipped++; continue; }
+            if ($post->post_status === $status) {
+                // idempotent — zaten hedef statüde, başarı say
+                $updated[] = array(
+                    'id' => $post_id,
+                    'url' => get_permalink($post_id) ?: '',
+                    'edit_url' => admin_url("post.php?post={$post_id}&action=edit"),
+                    'status' => $status,
+                );
+                $applied++;
+                continue;
+            }
+            $res = wp_update_post(array('ID' => $post_id, 'post_status' => $status), true);
+            if (is_wp_error($res)) {
+                $errors[] = array('id' => $post_id, 'msg' => $res->get_error_message());
+                continue;
+            }
+            $updated[] = array(
+                'id' => $post_id,
+                'url' => get_permalink($post_id) ?: '',
+                'edit_url' => admin_url("post.php?post={$post_id}&action=edit"),
+                'status' => $status,
+            );
+            $applied++;
+        }
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'updated' => $updated);
     }
 
     // FAZ 2.9 — url_redirects: site-level URL normalization toggle flags
