@@ -231,6 +231,54 @@ class KAF_Admin {
         return substr($code, 0, 4) . str_repeat('•', max(4, $len - 7)) . substr($code, -3);
     }
 
+    /**
+     * Bağlı KAF hesabının efektif planını backend'den çeker (cross-sell kartı plana göre
+     * davransın diye). 1 saat transient cache. Plugin server-side, hesabın planını başka
+     * yoldan bilemez; bu pull handshake ile aynı plugin→backend yönü. Backend'e ulaşılamaz
+     * veya cevap bozuksa null döner → kart eski (genel) davranışına düşer (güvenli default).
+     *
+     * @return array|null { plan, planKey, isTopTier, upgradeTarget } veya null
+     */
+    private function get_account_meta() {
+        $code = get_option($this->main->option_name);
+        if (empty($code)) {
+            return null;
+        }
+
+        $cached = get_transient('kaf_account_meta');
+        if (is_array($cached)) {
+            return empty($cached['ok']) ? null : $cached;
+        }
+
+        $resp = wp_remote_get('https://kaf.simur.org/api/wordpress/wordpress/plugin/account-meta', array(
+            'headers' => array('X-KAF-Auth' => $code),
+            'timeout' => 8,
+        ));
+
+        if (is_wp_error($resp) || wp_remote_retrieve_response_code($resp) !== 200) {
+            // Geçici hatada her sayfa yüklemede backend'i dövmemek için kısa negatif cache.
+            set_transient('kaf_account_meta', array('ok' => false), 10 * MINUTE_IN_SECONDS);
+            return null;
+        }
+
+        $body = json_decode(wp_remote_retrieve_body($resp), true);
+        if (!is_array($body) || empty($body['ok'])) {
+            set_transient('kaf_account_meta', array('ok' => false), 10 * MINUTE_IN_SECONDS);
+            return null;
+        }
+
+        $meta = array(
+            'ok'            => true,
+            'plan'          => isset($body['plan']) ? (string) $body['plan'] : '',
+            'planKey'       => isset($body['planKey']) ? (string) $body['planKey'] : '',
+            'isTopTier'     => !empty($body['isTopTier']),
+            'upgradeTarget' => isset($body['upgradeTarget']) && $body['upgradeTarget'] !== null
+                                ? (string) $body['upgradeTarget'] : '',
+        );
+        set_transient('kaf_account_meta', $meta, HOUR_IN_SECONDS);
+        return $meta;
+    }
+
     public function admin_page() {
         $connection_code = get_option($this->main->option_name);
         $is_connected    = !empty($connection_code);
@@ -701,6 +749,17 @@ class KAF_Admin {
                 $upsell_dismissed_at = (int) get_user_meta(get_current_user_id(), 'kaf_upsell_dismissed_' . self::UPSELL_VERSION, true);
                 $upsell_hide_secs    = self::UPSELL_HIDE_DAYS * DAY_IN_SECONDS;
                 $show_upsell         = ($upsell_dismissed_at + $upsell_hide_secs) <= time();
+
+                // Plana göre cross-sell: en üst pakette kart anlamsız (her şey zaten dahil) +
+                // "Planını yükselt" yanlış → gizle. Alt pakette CTA kişiselleştirilir.
+                // Plan bilinmiyorsa (backend erişilemez) eski genel davranış korunur.
+                $acct = $this->get_account_meta();
+                if ($acct && !empty($acct['isTopTier'])) {
+                    $show_upsell = false;
+                }
+                $upsell_plan_label   = ($acct && !empty($acct['plan'])) ? $acct['plan'] : '';
+                $upsell_target_label = ($acct && !empty($acct['upgradeTarget'])) ? $acct['upgradeTarget'] : '';
+
                 if ($show_upsell):
                 ?>
                 <!-- Cross-sell: KAF Panel'de daha fazlası -->
@@ -767,9 +826,15 @@ class KAF_Admin {
                                href="https://kaf.simur.org/account/plans"
                                target="_blank" rel="noopener">
                                 <span class="dashicons dashicons-arrow-up-alt"></span>
-                                Planını yükselt
+                                <?php echo $upsell_target_label
+                                    ? esc_html($upsell_target_label . ' paketine geç')
+                                    : 'Planını yükselt'; ?>
                             </a>
-                            <span class="kaf-upsell-hint">Mevcut hesabınla giriş yap, yükseltme tek tıkla.</span>
+                            <span class="kaf-upsell-hint"><?php
+                                echo $upsell_plan_label
+                                    ? esc_html('Şu an ' . $upsell_plan_label . ' paketindesin — daha fazlası için yükselt.')
+                                    : 'Mevcut hesabınla giriş yap, yükseltme tek tıkla.';
+                            ?></span>
                         </div>
                     </div>
                 </div>
@@ -830,6 +895,7 @@ class KAF_Admin {
         if ($status === 200 && !empty($body['ok'])) {
             update_option($this->main->option_name, $code);
             update_option('kaf_connected_at', gmdate('c'));
+            delete_transient('kaf_account_meta'); // plan cache'i yeni bağlantıda taze çekilsin
             $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
             // v1.4.4 — bağlantı sonrası plugin kendisini WP auto-update listesine ekler.
             // Activation hook yeni kurulumda zaten tetiklenir; bu çağrı eski kurulu ama
@@ -866,6 +932,7 @@ class KAF_Admin {
 
         delete_option($this->main->option_name);
         delete_option('kaf_connected_at');
+        delete_transient('kaf_account_meta');
         $this->append_connection_log('disconnected', 'Bağlantı kesildi.');
         wp_send_json_success();
     }

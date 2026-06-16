@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.6 =
+* **Plan-aware KAF Panel card:** The cross-sell card on the connector settings page now reflects the connected account's actual plan. Customers on the top plan no longer see an "Upgrade your plan" prompt (the card is hidden — they already have everything); customers on lower plans see a tailored "Switch to <next plan>" call-to-action with their current plan named. When the plan can't be fetched, the card falls back to the previous generic prompt. Plan data is pulled from KAF Panel and cached for one hour.
 
 = 1.4.5 =
 * **Auto-update self-enable now covers silent updates:** v1.4.4 added the plugin to WordPress's auto-update list only on activation and on KAF Panel reconnection. WordPress does not fire the activation hook on background plugin updates ("Update Now" or auto-update), so sites that updated silently never had auto-updates turned on. The self-enable call now also runs on every `init` (idempotent — does nothing if already enabled), guaranteeing the next admin page load after any update enables auto-updates if it was missing.
