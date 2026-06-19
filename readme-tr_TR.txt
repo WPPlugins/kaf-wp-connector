@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.7 =
+* **Hata düzeltmesi — Yapay zekâ ile üretilen yazılarda öne çıkarılan görsel artık atanıyor:** Yazı oluştururken (Otomatik SEO Blog / yapay zekâ sayfa oluşturma) görsel URL'inde dosya uzantısı yoksa — örneğin `images.unsplash.com/photo-...?...` gibi Unsplash bağlantıları — öne çıkarılan görsel sessizce atlanıyordu. WordPress çekirdeğinin `media_sideload_image()` fonksiyonu uzantısız URL'leri "Geçersiz görsel URL'i" diye reddediyor. Eklenti artık görseli indirip türünü dosya içeriğinden tespit ediyor ve doğru dosya adıyla ekliyor; böylece kaynak URL biçimi ne olursa olsun öne çıkarılan görsel atanıyor. HTML olarak kodlanmış URL'ler (`&amp;`) de indirilmeden önce normalleştiriliyor.
 
 = 1.4.6 =
 * **Plana duyarlı KAF Panel kartı:** Bağlantı ayarları sayfasındaki tanıtım kartı artık bağlı hesabın gerçek paketini dikkate alıyor. En üst paketteki müşteriler artık "Planını yükselt" çağrısı görmüyor (her şey zaten dahil olduğu için kart gizleniyor); alt paketteki müşteriler ise mevcut paketleri belirtilerek "<sonraki paket> paketine geç" çağrısı görüyor. Plan bilgisi alınamazsa kart eski genel çağrıya döner. Plan bilgisi KAF Panel'den çekilir ve bir saat önbelleğe alınır.

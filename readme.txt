@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.7 =
+* **Bug fix — Featured images now set on AI-generated posts:** When creating posts (Auto SEO Blog / AI page creation), the featured image was silently skipped for any image whose URL had no file extension — for example Unsplash CDN links like `images.unsplash.com/photo-...?...`. WordPress core's `media_sideload_image()` rejects extensionless URLs with "Invalid image URL". The connector now downloads the image, detects its real type from the file contents, and attaches it with a proper filename, so featured images are set regardless of the source URL's format. HTML-entity-encoded URLs (`&amp;`) are also normalised before download.
 
 = 1.4.6 =
 * **Plan-aware KAF Panel card:** The cross-sell card on the connector settings page now reflects the connected account's actual plan. Customers on the top plan no longer see an "Upgrade your plan" prompt (the card is hidden — they already have everything); customers on lower plans see a tailored "Switch to <next plan>" call-to-action with their current plan named. When the plan can't be fetched, the card falls back to the previous generic prompt. Plan data is pulled from KAF Panel and cached for one hour.

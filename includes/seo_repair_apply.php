@@ -792,7 +792,9 @@ class KAF_SEO_Repair_Apply {
             $tags = (isset($row['tags']) && is_array($row['tags']))
                 ? array_values(array_filter(array_map('sanitize_text_field', $row['tags'])))
                 : array();
-            $featured_image_url = !empty($row['featured_image_url']) ? esc_url_raw($row['featured_image_url']) : '';
+            // Ham bırak — decode + esc_url_raw sideload helper'ında yapılır (backend
+            // içeriği HTML olduğundan URL "&amp;" entity'leri taşıyabilir).
+            $featured_image_url = isset($row['featured_image_url']) && is_string($row['featured_image_url']) ? trim($row['featured_image_url']) : '';
 
             if (empty($title) || empty($content) || empty($slug)) { $skipped++; continue; }
             // Duplicate check — aynı slug + post_type
@@ -847,15 +849,11 @@ class KAF_SEO_Repair_Apply {
                 wp_set_post_tags($new_id, $tags, false);
             }
 
-            // Featured image — backend'in gönderdiği URL'i WP medya kütüphanesine sideload edip
-            // post thumbnail olarak set et. media_sideload_image admin context gerektirir.
+            // Featured image — backend'in gönderdiği URL'i sideload edip post thumbnail set et.
+            // sideload_featured_image() uzantısız CDN URL'lerini (Unsplash) ve &amp; entity'li
+            // URL'leri de doğru işler; çıplak media_sideload_image() bunları reddediyordu.
             if (!empty($featured_image_url)) {
-                if (!function_exists('media_sideload_image')) {
-                    require_once ABSPATH . 'wp-admin/includes/media.php';
-                    require_once ABSPATH . 'wp-admin/includes/file.php';
-                    require_once ABSPATH . 'wp-admin/includes/image.php';
-                }
-                $attachment_id = media_sideload_image($featured_image_url, $new_id, $title, 'id');
+                $attachment_id = $this->sideload_featured_image($featured_image_url, $new_id, $title);
                 if (!is_wp_error($attachment_id) && (int) $attachment_id > 0) {
                     set_post_thumbnail($new_id, (int) $attachment_id);
                 } else if (is_wp_error($attachment_id)) {
@@ -878,6 +876,86 @@ class KAF_SEO_Repair_Apply {
             $applied++;
         }
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'created' => $created);
+    }
+
+    // Featured image'i URL'den indirip post thumbnail olarak ekler.
+    //
+    // Neden çıplak media_sideload_image() değil: WP çekirdeği (wp-admin/includes/media.php)
+    // sideload edilecek URL'in path'inde dosya uzantısı (.jpg/.png/...) ARAR; yoksa
+    // "Invalid image URL" WP_Error döner. Unsplash CDN URL'leri uzantısızdır
+    // (".../photo-1551288049-bebda4e38f71?...") → featured image sessizce set edilemiyordu.
+    // Ayrıca backend içeriği HTML olduğundan src "&amp;" entity'leri taşıyabiliyor.
+    //
+    // Bu helper: entity decode → download_url ile indir → gerçek MIME'dan uzantı türet →
+    // düzgün uzantılı isimle media_handle_sideload (uzantı kontrolü artık geçer).
+    //
+    // @param string $url     Featured image URL (encode'lu olabilir)
+    // @param int    $post_id Eklenecek post
+    // @param string $desc    Attachment başlığı/alt için açıklama
+    // @return int|WP_Error   attachment id veya hata
+    private function sideload_featured_image($url, $post_id, $desc) {
+        if (!function_exists('media_handle_sideload')) {
+            require_once ABSPATH . 'wp-admin/includes/media.php';
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+        }
+
+        // HTML içeriğinden gelen "&amp;" gibi entity'leri gerçek URL'e çevir.
+        $url = html_entity_decode($url, ENT_QUOTES);
+        $url = esc_url_raw(trim($url));
+        if (empty($url)) {
+            return new WP_Error('kaf_bad_image_url', 'Empty/invalid featured image URL.');
+        }
+
+        // 1) Geçici dosyaya indir (redirect + SSL çekirdek tarafından handle edilir).
+        $tmp = download_url($url, 25);
+        if (is_wp_error($tmp)) {
+            return $tmp;
+        }
+
+        // 2) Gerçek MIME'dan uzantı türet — URL'de uzantı olmasa bile (Unsplash).
+        $ext = '';
+        $size = @getimagesize($tmp);
+        if ($size && !empty($size['mime'])) {
+            $mime_to_ext = array(
+                'image/jpeg' => 'jpg',
+                'image/png'  => 'png',
+                'image/gif'  => 'gif',
+                'image/webp' => 'webp',
+            );
+            if (isset($mime_to_ext[$size['mime']])) {
+                $ext = $mime_to_ext[$size['mime']];
+            }
+        }
+        if (empty($ext)) {
+            // MIME tespit edilemediyse: URL path'inden uzantı dene, son çare jpg.
+            $path = wp_parse_url($url, PHP_URL_PATH);
+            if ($path && preg_match('/\.(jpe?g|png|gif|webp)$/i', $path, $mm)) {
+                $ext = (strtolower($mm[1]) === 'jpeg') ? 'jpg' : strtolower($mm[1]);
+            } else {
+                $ext = 'jpg';
+            }
+        }
+
+        // 3) Düzgün uzantılı isimle sideload — WP'nin uzantı kontrolü artık geçer.
+        $base = sanitize_title(get_the_title($post_id));
+        if (empty($base)) {
+            $base = 'kaf-featured-' . (int) $post_id;
+        }
+        $file_array = array(
+            'name'     => $base . '.' . $ext,
+            'tmp_name' => $tmp,
+        );
+
+        $attachment_id = media_handle_sideload($file_array, $post_id, $desc);
+        if (is_wp_error($attachment_id)) {
+            // media_handle_sideload başarısızsa geçici dosyayı temizle (aksi halde sızar).
+            if (file_exists($tmp)) {
+                @unlink($tmp);
+            }
+            return $attachment_id;
+        }
+        return (int) $attachment_id;
     }
 
     // Auto SEO Blog — mevcut WP post'unun post_status'ünü günceller (draft → publish vb.).
