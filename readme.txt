@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.8 =
+* **Faster managed updates from KAF Panel:** When KAF Panel pushes a new connector version to your site, the update now installs as soon as the version is released, instead of waiting for the WordPress.org update servers to finish propagating it (which could take hours to a day). KAF Panel passes the exact target version and the connector fetches that specific release directly. Standard WordPress auto-updates are unaffected and remain the fallback.
 
 = 1.4.7 =
 * **Bug fix — Featured images now set on AI-generated posts:** When creating posts (Auto SEO Blog / AI page creation), the featured image was silently skipped for any image whose URL had no file extension — for example Unsplash CDN links like `images.unsplash.com/photo-...?...`. WordPress core's `media_sideload_image()` rejects extensionless URLs with "Invalid image URL". The connector now downloads the image, detects its real type from the file contents, and attaches it with a proper filename, so featured images are set regardless of the source URL's format. HTML-entity-encoded URLs (`&amp;`) are also normalised before download.

@@ -56,6 +56,46 @@ class KAF_Manage_Plugins {
         update_option(self::LOCK_OPT, $locks, false);
     }
 
+    /**
+     * wp.org update-check API'si yeni sürümü henüz yayınlamamışsa (info API ⇄
+     * update-check propagasyon lag'i), update_plugins transient'inde güncelleme
+     * görünmez ve Plugin_Upgrader->upgrade() boş döner. Bu helper, fleet'in geçtiği
+     * $version için deterministik wp.org download URL'ini transient->response'a
+     * enjekte ederek upgrade()'in o sürümü indirip kurmasını sağlar.
+     *
+     * Güvenlik/sağlamlık:
+     *  - $version katı semver regex ile doğrulanır (URL'e gömülen tek değişken segment).
+     *  - Paket host'u + slug sabit (wp.org + plugin'in kendi dizini) — caller kontrolünde değil.
+     *  - $version kurulu sürümden büyük değilse no-op (downgrade/eşit enjeksiyon yok).
+     *  - Transient'te wp.org'un kendi response entry'si zaten varsa dokunulmaz (o daha doğru).
+     */
+    private function force_update_into_transient($plugin_file, $version) {
+        if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $version)) return;
+
+        $installed = get_plugins()[$plugin_file]['Version'] ?? null;
+        if ($installed && version_compare($version, $installed, '<=')) return;
+
+        $wporg_slug = dirname($plugin_file); // "kaf-wp-connector"
+        $transient = get_site_transient('update_plugins');
+        if (!is_object($transient)) $transient = new stdClass();
+        if (!isset($transient->response) || !is_array($transient->response)) $transient->response = array();
+
+        // wp.org yetişmişse (response'ta zaten varsa) WP'nin kendi entry'sine güven.
+        if (isset($transient->response[$plugin_file])) return;
+
+        $entry = new stdClass();
+        $entry->slug        = $wporg_slug;
+        $entry->plugin      = $plugin_file;
+        $entry->new_version = $version;
+        $entry->package     = sprintf('https://downloads.wordpress.org/plugin/%s.%s.zip', $wporg_slug, $version);
+        $entry->url         = 'https://wordpress.org/plugins/' . $wporg_slug . '/';
+
+        // no_update'te duruyorsa çıkar — upgrade() önce response'a, yoksa no_update'e bakar.
+        if (isset($transient->no_update[$plugin_file])) unset($transient->no_update[$plugin_file]);
+        $transient->response[$plugin_file] = $entry;
+        set_site_transient('update_plugins', $transient);
+    }
+
     private function plugin_to_array($file, $data) {
         $auto_updates = (array) get_site_option('auto_update_plugins', array());
         $update_info = $this->get_update_info_for($file);
@@ -216,6 +256,17 @@ class KAF_Manage_Plugins {
 
         // Update transient'i taze tut (WP cache eski olabilir)
         wp_update_plugins();
+
+        // Fleet hedef sürümü: backend ?target_version geçerse ve wp.org update-check
+        // API'si o sürümü henüz yayınlamadıysa (info API ile update-check arasında
+        // saatler/gün propagasyon lag'i olabiliyor), upgrade() transient'te güncelleme
+        // bulamayıp boş döner. Bu durumda deterministik wp.org download URL'i ile
+        // transient'e enjekte edip upgrade()'i zorlarız — release anında güncelleme.
+        $body = $request->get_json_params() ?: $request->get_params();
+        $target_version = isset($body['target_version']) ? sanitize_text_field($body['target_version']) : '';
+        if ($target_version !== '') {
+            $this->force_update_into_transient($slug, $target_version);
+        }
 
         $skin = new WP_Ajax_Upgrader_Skin();
         $upgrader = new Plugin_Upgrader($skin);

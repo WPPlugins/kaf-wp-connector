@@ -996,6 +996,19 @@
 }
 .kaf-mode-hint .dashicons { font-size: 14px; width: 14px; height: 14px; color: #d97706; }
 
+/* Birleşik otomasyon paneli — her otomasyon (SEO Hata Düzeltme + Auto SEO Blog) ayrı bölüm */
+.kaf-auto-section { margin-bottom: 16px; }
+.kaf-auto-section:last-child { margin-bottom: 0; }
+.kaf-auto-section + .kaf-auto-section { padding-top: 16px; border-top: 1px solid var(--kaf-border); }
+.kaf-auto-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.kaf-auto-section-title { font-size: 13px; font-weight: 700; color: var(--kaf-text); }
+
 /* ============================================================
    HISTORY PAGE
    ============================================================ */

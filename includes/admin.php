@@ -213,6 +213,34 @@ class KAF_Admin {
         return array('label' => 'Tanımlanmadı', 'class' => 'kaf-channel-none');
     }
 
+    /**
+     * Auto SEO Blog otonom düzey etiketi. Veri account-meta pull'undan gelir
+     * ($asb = { enabled, keywordMode, publishMode, status }). keywordMode + publishMode
+     * 'full_auto'/'semi_auto' kombinasyonundan düzey türetilir. Veri yoksa (backend eski
+     * veya ulaşılamadı) "Tanımlanmadı".
+     */
+    private function auto_seo_blog_label($asb) {
+        if (!is_array($asb)) return array('label' => 'Tanımlanmadı', 'class' => 'kaf-mode-none',
+            'desc' => 'KAF Panel\'den senkronize ediliyor…');
+        $kw  = $asb['keywordMode'] ?? null;
+        $pub = $asb['publishMode'] ?? null;
+        if ($kw === 'full_auto' && $pub === 'full_auto') return array('label' => 'Tam Otonom', 'class' => 'kaf-mode-full',
+            'desc' => 'KAF AI kelimeleri seçer, içeriği üretir ve planlanan zamanda otomatik yayımlar.');
+        if ($kw === 'semi_auto' && $pub === 'semi_auto') return array('label' => 'Manuel Kontrollü', 'class' => 'kaf-mode-none',
+            'desc' => 'Kelime seçimini ve yayını sen panelden onaylarsın.');
+        if ($kw === null && $pub === null) return array('label' => 'Tanımlanmadı', 'class' => 'kaf-mode-none',
+            'desc' => 'Auto SEO Blog bu ay için henüz kurulmadı.');
+        return array('label' => 'Yarı Otonom', 'class' => 'kaf-mode-semi',
+            'desc' => 'Kelime seçimi veya yayından biri otomatik, diğeri senin onayınla.');
+    }
+
+    /** Otomasyon bölümü durum rozeti. true→Aktif, false→Pasif, null→— (bilinmiyor). */
+    private function status_pill($on) {
+        if ($on === true)  return '<span class="kaf-pill kaf-pill-connected"><span class="kaf-dot"></span> Aktif</span>';
+        if ($on === false) return '<span class="kaf-pill kaf-pill-idle"><span class="kaf-dot kaf-dot-idle"></span> Pasif</span>';
+        return '<span class="kaf-pill kaf-pill-idle"><span class="kaf-dot kaf-dot-idle"></span> —</span>';
+    }
+
     private function relative_time($iso_string) {
         if (empty($iso_string)) return '—';
         $ts = strtotime($iso_string);
@@ -274,6 +302,10 @@ class KAF_Admin {
             'isTopTier'     => !empty($body['isTopTier']),
             'upgradeTarget' => isset($body['upgradeTarget']) && $body['upgradeTarget'] !== null
                                 ? (string) $body['upgradeTarget'] : '',
+            // Otomasyon paneli için Auto SEO Blog durumu (backend automations.autoSeoBlog).
+            // Eski backend bu alanı dönmezse null → kart "Tanımlanmadı" gösterir.
+            'autoSeoBlog'   => (isset($body['automations']['autoSeoBlog']) && is_array($body['automations']['autoSeoBlog']))
+                                ? $body['automations']['autoSeoBlog'] : null,
         );
         set_transient('kaf_account_meta', $meta, HOUR_IN_SECONDS);
         return $meta;
@@ -352,6 +384,12 @@ class KAF_Admin {
                 $autonomy     = $this->autonomy_label($s['repair_state']['autonomousMode'] ?? null);
                 $channel      = $this->channel_label($s['repair_state']['activeMode'] ?? null);
                 $repair_on    = isset($s['repair_state']['enabled']) ? (bool) $s['repair_state']['enabled'] : null;
+                // Auto SEO Blog otomasyon durumu — account-meta pull'undan (1s transient cache;
+                // aşağıdaki cross-sell kartı da aynı çağrıyı kullanır, ikinci çağrı cache'e düşer).
+                $acct         = $this->get_account_meta();
+                $asb          = ($acct && !empty($acct['autoSeoBlog'])) ? $acct['autoSeoBlog'] : null;
+                $asb_on       = is_array($asb) ? !empty($asb['enabled']) : null;
+                $asb_mode     = $this->auto_seo_blog_label($asb);
                 $history_url  = admin_url('admin.php?page=kaf-connector-history');
                 $kaf_project_id = $s['repair_state']['projectId'] ?? '';
                 $kaf_deeplink   = !empty($kaf_project_id)
@@ -495,33 +533,54 @@ class KAF_Admin {
                 <?php endif; ?>
 
                 <div class="kaf-grid">
-                    <!-- Otomasyon Modu -->
+                    <!-- Otomasyon Modu (birleşik panel: SEO Hata Düzeltme + Auto SEO Blog) -->
                     <div class="kaf-card kaf-card-mode">
                         <div class="kaf-card-head">
                             <h3><span class="dashicons dashicons-superhero-alt"></span> Otomasyon Modu</h3>
-                            <?php if ($repair_on === false): ?>
-                                <span class="kaf-pill kaf-pill-idle"><span class="kaf-dot kaf-dot-idle"></span> Pasif</span>
-                            <?php elseif ($repair_on === true): ?>
-                                <span class="kaf-pill kaf-pill-connected"><span class="kaf-dot"></span> Aktif</span>
-                            <?php endif; ?>
                         </div>
                         <div class="kaf-card-body">
-                            <div class="kaf-mode-row <?php echo esc_attr($autonomy['class']); ?>">
-                                <div class="kaf-mode-label">Otonom Düzey</div>
-                                <div class="kaf-mode-value"><?php echo esc_html($autonomy['label']); ?></div>
-                                <div class="kaf-mode-desc"><?php echo esc_html($autonomy['desc']); ?></div>
+                            <!-- SEO Hata Düzeltme -->
+                            <div class="kaf-auto-section">
+                                <div class="kaf-auto-section-head">
+                                    <span class="kaf-auto-section-title">SEO Hata Düzeltme</span>
+                                    <?php echo $this->status_pill($repair_on); ?>
+                                </div>
+                                <div class="kaf-mode-row <?php echo esc_attr($autonomy['class']); ?>">
+                                    <div class="kaf-mode-label">Otonom Düzey</div>
+                                    <div class="kaf-mode-value"><?php echo esc_html($autonomy['label']); ?></div>
+                                    <div class="kaf-mode-desc"><?php echo esc_html($autonomy['desc']); ?></div>
+                                </div>
+                                <div class="kaf-mode-row <?php echo esc_attr($channel['class']); ?>">
+                                    <div class="kaf-mode-label">Aktif Kanal</div>
+                                    <div class="kaf-mode-value"><?php echo esc_html($channel['label']); ?></div>
+                                    <div class="kaf-mode-desc">SEO Hata Düzeltme'nin sitende hangi kanaldan çalıştığını gösterir (WordPress eklentisi veya tarayıcı pixel'i).</div>
+                                </div>
+                                <?php if (empty($s['repair_state'])): ?>
+                                    <p class="kaf-hint kaf-mode-hint">
+                                        <span class="dashicons dashicons-clock"></span>
+                                        İlk SEO Hata Düzeltme çalıştırmasından sonra bu alan otomatik dolar.
+                                    </p>
+                                <?php endif; ?>
                             </div>
-                            <div class="kaf-mode-row <?php echo esc_attr($channel['class']); ?>">
-                                <div class="kaf-mode-label">Aktif Kanal</div>
-                                <div class="kaf-mode-value"><?php echo esc_html($channel['label']); ?></div>
-                                <div class="kaf-mode-desc">SEO Hata Düzeltme'nin sitende hangi kanaldan çalıştığını gösterir (WordPress eklentisi veya tarayıcı pixel'i).</div>
+
+                            <!-- Auto SEO Blog -->
+                            <div class="kaf-auto-section">
+                                <div class="kaf-auto-section-head">
+                                    <span class="kaf-auto-section-title">Auto SEO Blog</span>
+                                    <?php echo $this->status_pill($asb_on); ?>
+                                </div>
+                                <div class="kaf-mode-row <?php echo esc_attr($asb_mode['class']); ?>">
+                                    <div class="kaf-mode-label">Otonom Düzey</div>
+                                    <div class="kaf-mode-value"><?php echo esc_html($asb_mode['label']); ?></div>
+                                    <div class="kaf-mode-desc"><?php echo esc_html($asb_mode['desc']); ?></div>
+                                </div>
+                                <?php if ($asb === null): ?>
+                                    <p class="kaf-hint kaf-mode-hint">
+                                        <span class="dashicons dashicons-clock"></span>
+                                        Auto SEO Blog durumu KAF Panel'den senkronize ediliyor.
+                                    </p>
+                                <?php endif; ?>
                             </div>
-                            <?php if (empty($s['repair_state'])): ?>
-                                <p class="kaf-hint kaf-mode-hint">
-                                    <span class="dashicons dashicons-clock"></span>
-                                    İlk SEO Hata Düzeltme çalıştırmasından sonra bu alan otomatik dolar.
-                                </p>
-                            <?php endif; ?>
                         </div>
                     </div>
 

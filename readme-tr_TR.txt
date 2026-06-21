@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.8 =
+* **KAF Panel'den daha hızlı yönetilen güncelleme:** KAF Panel sitenize yeni bir connector sürümü gönderdiğinde, güncelleme artık WordPress.org güncelleme sunucularının sürümü yayması beklenmeden (bu saatlerce, hatta bir güne kadar sürebiliyordu) sürüm çıkar çıkmaz kuruluyor. KAF Panel hedef sürümü birebir iletiyor ve connector o sürümü doğrudan indiriyor. Standart WordPress otomatik güncellemeleri bundan etkilenmez ve yedek mekanizma olarak çalışmaya devam eder.
 
 = 1.4.7 =
 * **Hata düzeltmesi — Yapay zekâ ile üretilen yazılarda öne çıkarılan görsel artık atanıyor:** Yazı oluştururken (Otomatik SEO Blog / yapay zekâ sayfa oluşturma) görsel URL'inde dosya uzantısı yoksa — örneğin `images.unsplash.com/photo-...?...` gibi Unsplash bağlantıları — öne çıkarılan görsel sessizce atlanıyordu. WordPress çekirdeğinin `media_sideload_image()` fonksiyonu uzantısız URL'leri "Geçersiz görsel URL'i" diye reddediyor. Eklenti artık görseli indirip türünü dosya içeriğinden tespit ediyor ve doğru dosya adıyla ekliyor; böylece kaynak URL biçimi ne olursa olsun öne çıkarılan görsel atanıyor. HTML olarak kodlanmış URL'ler (`&amp;`) de indirilmeden önce normalleştiriliyor.
