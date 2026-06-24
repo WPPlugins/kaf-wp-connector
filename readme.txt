@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,11 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.9 =
+* **Automatic 404 → 301 redirects:** KAF AI now detects dead (404) pages found during a crawl and permanently redirects each one to the closest matching live page, so visitors and search engines no longer land on broken URLs and the existing link value is preserved. A new "404 Redirects" admin page lists every active rule.
+* **Automatic internal linking:** KAF AI adds a "Related Pages" block linking topically related pages to each other, helping search engines understand your site structure and spreading link value toward your most important pages. A new "Internal Links" admin page shows every page that received links.
+* **Paginated admin lists:** The new 404 Redirects and Internal Links pages page through long lists 50 entries at a time instead of rendering everything on a single page.
 
 = 1.4.8 =
 * **Faster managed updates from KAF Panel:** When KAF Panel pushes a new connector version to your site, the update now installs as soon as the version is released, instead of waiting for the WordPress.org update servers to finish propagating it (which could take hours to a day). KAF Panel passes the exact target version and the connector fetches that specific release directly. Standard WordPress auto-updates are unaffected and remain the fallback.

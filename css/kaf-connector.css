@@ -96,6 +96,17 @@
     border-color: #c7d2fe;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+.kaf-pill-plan {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+}
+.kaf-pill-plan .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+}
 .kaf-pill-connected {
     background: #ecfdf5;
     color: #047857;

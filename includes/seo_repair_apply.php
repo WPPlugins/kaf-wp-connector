@@ -197,6 +197,8 @@ class KAF_SEO_Repair_Apply {
             'url_redirects'        => 'apply_url_redirects',
             'business_info'        => 'apply_business_info',
             'post_slug'            => 'apply_post_slug',
+            // İç linkleme — "İlgili Sayfalar" bloğu (cluster-link-resolver, deterministik)
+            'internal_links'       => 'apply_related_links',
             // FAZ 2.9 — C-class Phase B (LLM content rewrite — 37 kod ortak altyapı)
             'content_body'         => 'apply_content_body',
             'page_create'          => 'apply_page_create',
@@ -727,6 +729,58 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
 
+    // İç linkleme — "İlgili Sayfalar" bloğunu post_content sonuna ekler. Deterministik
+    // (backend cluster-link-resolver planı). İdempotent: blok HTML marker ile sarılır, re-apply
+    // mevcut bloğu değiştirir (dublike etmez). Admin "İç Linkler" sayfası için kaf_internal_links
+    // option'a (url → links) kayıt yazılır.
+    // Body: {internal_links: [{url, links: [{anchor, target}]}]}
+    private function build_related_block($links) {
+        $items = '';
+        foreach ($links as $l) {
+            $anchor = isset($l['anchor']) ? trim((string) $l['anchor']) : '';
+            $target = isset($l['target']) ? trim((string) $l['target']) : '';
+            if ($anchor === '' || $target === '') continue;
+            $items .= '<li><a href="' . esc_url(home_url($target)) . '">' . esc_html($anchor) . '</a></li>';
+        }
+        if ($items === '') return '';
+        return "\n<!-- kaf-related-links -->\n"
+            . '<div class="kaf-related-links"><h4>İlgili Sayfalar</h4><ul>' . $items . '</ul></div>'
+            . "\n<!-- /kaf-related-links -->";
+    }
+
+    private function apply_related_links($rows) {
+        $applied = 0; $skipped = 0; $errors = array();
+        $registry = json_decode(get_option('kaf_internal_links', ''), true);
+        if (!is_array($registry)) $registry = array();
+        foreach ($rows as $row) {
+            $post_id = $this->resolve_post_id($row);
+            $links = isset($row['links']) && is_array($row['links']) ? $row['links'] : array();
+            if (!$post_id || empty($links)) { $skipped++; continue; }
+            $post = get_post($post_id);
+            if (!$post) { $skipped++; continue; }
+            $block = $this->build_related_block($links);
+            if ($block === '') { $skipped++; continue; }
+            // İdempotent: önce mevcut kaf-related-links bloğunu çıkar, sonra yenisini ekle.
+            $content = preg_replace('/\n?<!-- kaf-related-links -->.*?<!-- \/kaf-related-links -->/s', '', (string) $post->post_content);
+            $content = rtrim($content) . "\n" . $block;
+            $updated = wp_update_post(array('ID' => $post_id, 'post_content' => $content), true);
+            if (is_wp_error($updated)) {
+                $errors[] = array('id' => $post_id, 'msg' => $updated->get_error_message());
+                continue;
+            }
+            $clean = array();
+            foreach ($links as $l) {
+                if (!empty($l['anchor']) && !empty($l['target'])) {
+                    $clean[] = array('anchor' => (string) $l['anchor'], 'target' => (string) $l['target']);
+                }
+            }
+            $registry[(string) ($row['url'] ?? $post_id)] = $clean;
+            $applied++;
+        }
+        update_option('kaf_internal_links', wp_json_encode($registry), false);
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
+    }
+
     // FAZ 2.9 Phase B — content_body: LLM-generated post body rewrite (post_content update)
     // 32 kod (LONG_PARAGRAPHS, LOW_WORD_COUNT, LOREM_IPSUM, FRESHNESS, TOPICAL, TRUST,
     // TRUST.KEYWORD_STUFFING, UX.CTA_MISSING, LINKS.*, INTERNAL_LINKS.*, INTENT.*) için ortak handler.
@@ -1005,7 +1059,25 @@ class KAF_SEO_Repair_Apply {
         $existing_raw = get_option('kaf_redirect_rules', '');
         $rules = !empty($existing_raw) ? (json_decode($existing_raw, true) ?: array()) : array();
         if (!isset($rules['query_cleanup']) || !is_array($rules['query_cleanup'])) $rules['query_cleanup'] = array();
+        if (!isset($rules['custom']) || !is_array($rules['custom'])) $rules['custom'] = array();
         foreach ($rows as $row) {
+            // 404 → 301 custom redirect (backend redirect-resolver). from/to path; from'a göre
+            // dedupe (idempotent re-apply). Type-toggle satırlarından ayrı ele alınır.
+            if (!empty($row['from']) && !empty($row['to'])) {
+                $from = '/' . ltrim(sanitize_text_field($row['from']), '/');
+                $to = sanitize_text_field($row['to']);
+                $status = (isset($row['status']) && (int) $row['status'] === 302) ? 302 : 301;
+                $found = false;
+                foreach ($rules['custom'] as &$c) {
+                    if (isset($c['from']) && rtrim($c['from'], '/') === rtrim($from, '/')) {
+                        $c['to'] = $to; $c['status'] = $status; $found = true; break;
+                    }
+                }
+                unset($c);
+                if (!$found) $rules['custom'][] = array('from' => $from, 'to' => $to, 'status' => $status);
+                $applied++;
+                continue;
+            }
             $type = sanitize_key($row['type'] ?? '');
             $value = $row['value'] ?? null;
             if (empty($type)) continue;

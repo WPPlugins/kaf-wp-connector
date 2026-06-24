@@ -329,6 +329,11 @@ class KAF_Admin {
         if (!empty($s['lang_code']))                      $active_features++;
         if ($s['image_attrs_active'])                     $active_features++;
         if ($s['redirect_active'])                        $active_features++;
+
+        // Header rozeti için bağlı hesabın efektif planı (transient-cache'li, get_account_meta
+        // ile aynı kaynak). Backend erişilemezse plan boş → rozet gizlenir (güvenli default).
+        $header_acct = $is_connected ? $this->get_account_meta() : null;
+        $header_plan = ($header_acct && !empty($header_acct['plan'])) ? $header_acct['plan'] : '';
         ?>
         <div class="wrap kaf-wrap">
             <div class="kaf-header">
@@ -342,6 +347,9 @@ class KAF_Admin {
                     </div>
                 </div>
                 <div class="kaf-header-meta">
+                    <?php if ($header_plan): ?>
+                        <span class="kaf-pill kaf-pill-plan"><span class="dashicons dashicons-awards"></span> <?php echo esc_html($header_plan); ?></span>
+                    <?php endif; ?>
                     <span class="kaf-pill kaf-pill-version">v<?php echo esc_html($s['plugin_version']); ?></span>
                     <?php if ($is_connected): ?>
                         <span class="kaf-pill kaf-pill-connected"><span class="kaf-dot"></span> Bağlı</span>

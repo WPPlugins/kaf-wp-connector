@@ -46,11 +46,14 @@ class KAF_Redirect_Rules {
         $path = isset($parts['path']) ? $parts['path'] : '/';
         $query = isset($parts['query']) ? $parts['query'] : '';
 
-        // Custom redirects (exact match)
+        // Custom redirects — trailing-slash duyarsız eşleşme (WooCommerce path'leri sondaki
+        // '/' ile gelir; redirect-resolver from'u slash'sız üretebilir → her iki form da eşleşsin).
+        // Self-redirect (hedef = mevcut path) loop guard ile atlanır.
         if (!empty($rules['custom']) && is_array($rules['custom'])) {
+            $path_norm = rtrim($path, '/');
             foreach ($rules['custom'] as $rule) {
                 if (empty($rule['from']) || empty($rule['to'])) continue;
-                if ($rule['from'] === $path) {
+                if (rtrim($rule['from'], '/') === $path_norm && rtrim($rule['to'], '/') !== $path_norm) {
                     $status = isset($rule['status']) ? (int) $rule['status'] : 301;
                     wp_redirect($rule['to'], $status);
                     exit;

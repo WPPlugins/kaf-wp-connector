@@ -3,7 +3,7 @@
 Plugin Name: KAF WP Connector
 Plugin URI: https://kaf.simur.org/plugins/wordpress
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.8
+Version: 1.4.9
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -36,6 +36,8 @@ require_once plugin_dir_path(__FILE__) . 'includes/policies.php';
 require_once plugin_dir_path(__FILE__) . 'includes/kaf_ai_content_list.php';
 require_once plugin_dir_path(__FILE__) . 'includes/rollback.php';
 require_once plugin_dir_path(__FILE__) . 'includes/site_mutation_log.php';
+require_once plugin_dir_path(__FILE__) . 'includes/redirect_list.php';
+require_once plugin_dir_path(__FILE__) . 'includes/internal_links_list.php';
 // Website Management (Plugin v1.4.0+) — kaf-wp-connector-v2.md
 // Faz A canlı (SSO + Users); Faz B/C/D stub (501 NOT_IMPLEMENTED_IN_THIS_VERSION).
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/_stub.php';
@@ -70,6 +72,8 @@ class KAF_Connector {
     public $ai_content_list;
     public $rollback;
     public $site_mutation_log;
+    public $redirect_list;
+    public $internal_links_list;
     // Website Management — kaf-wp-connector-v2.md
     public $manage_sso;
     public $manage_users;
@@ -104,6 +108,8 @@ class KAF_Connector {
         $this->policies = new KAF_Policies($this);
         $this->rollback = new KAF_Rollback($this);
         $this->site_mutation_log = new KAF_Site_Mutation_Log($this);
+        $this->redirect_list = new KAF_Redirect_List($this);
+        $this->internal_links_list = new KAF_Internal_Links_List($this);
         // Website Management handler'ları — kaf-wp-connector-v2.md
         // Routes: includes/api.php (kaf/v1/manage/* prefix)
         $this->manage_sso      = new KAF_Manage_SSO($this);
@@ -156,6 +162,8 @@ class KAF_Connector {
             'kaf-connector_page_kaf-connector-history',
             'kaf-connector_page_kaf-connector-policies',
             'kaf-connector_page_kaf-connector-site-log',
+            'kaf-connector_page_kaf-connector-redirects',
+            'kaf-connector_page_kaf-connector-internal-links',
             'kaf-connector_page_kaf-connector-ai-content',
         );
         if (!in_array($hook, $kaf_hooks, true)) {
