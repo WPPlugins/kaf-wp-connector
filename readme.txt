@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.10
+Stable tag: 1.4.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,10 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.11 =
+* **Fixed:** The "Open this project in KAF Panel" button could open a 404 page; it now links to the correct project page.
+* **Plan-based tips:** KAF Panel now shows occasional, dismissible recommendations and offers in the WordPress admin, tailored to your current plan.
 
 = 1.4.10 =
 * **More reliable managed updates from KAF Panel:** When KAF Panel pushes a specific connector version, the connector now downloads that exact release from WordPress.org and installs it directly over the existing files, instead of relying on WordPress's update cache. On some hosts the previous method reported "already up to date" and skipped the update; the connector now updates the moment KAF Panel requests it. Standard WordPress auto-updates remain the fallback.

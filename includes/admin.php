@@ -8,8 +8,10 @@ if (!defined('ABSPATH')) {
 }
 
 class KAF_Admin {
-    const UPSELL_VERSION    = 'v1';
-    const UPSELL_HIDE_DAYS  = 60;
+    const UPSELL_VERSION     = 'v1';
+    const UPSELL_HIDE_DAYS   = 60;
+    const CROSS_SELL_VERSION   = 'v1';  // global cross-sell bildirimi kampanya versiyonu (dismiss key'i)
+    const CROSS_SELL_HIDE_DAYS = 15;    // cross-sell bildirimi kapatılınca kaç gün gizli kalır
 
     private $main;
 
@@ -20,7 +22,10 @@ class KAF_Admin {
         add_action('wp_ajax_kaf_verify_connection', array($this, 'verify_connection'));
         add_action('wp_ajax_kaf_disconnect', array($this, 'disconnect'));
         add_action('wp_ajax_kaf_upsell_dismiss', array($this, 'upsell_dismiss'));
+        add_action('wp_ajax_kaf_crosssell_dismiss', array($this, 'crosssell_dismiss'));
         add_action('current_screen', array($this, 'suppress_third_party_notices'));
+        // KAF sayfaları DIŞINDA (dashboard / diğer eklenti sayfaları) plana göre cross-sell.
+        add_action('admin_notices', array($this, 'render_cross_sell_notice'));
     }
 
     public function suppress_third_party_notices() {
@@ -306,6 +311,9 @@ class KAF_Admin {
             // Eski backend bu alanı dönmezse null → kart "Tanımlanmadı" gösterir.
             'autoSeoBlog'   => (isset($body['automations']['autoSeoBlog']) && is_array($body['automations']['autoSeoBlog']))
                                 ? $body['automations']['autoSeoBlog'] : null,
+            // Global cross-sell payload (backend plana göre üretir). Eski backend dönmezse null.
+            'crossSell'     => (isset($body['crossSell']) && is_array($body['crossSell']))
+                                ? $body['crossSell'] : null,
         );
         set_transient('kaf_account_meta', $meta, HOUR_IN_SECONDS);
         return $meta;
@@ -401,7 +409,7 @@ class KAF_Admin {
                 $history_url  = admin_url('admin.php?page=kaf-connector-history');
                 $kaf_project_id = $s['repair_state']['projectId'] ?? '';
                 $kaf_deeplink   = !empty($kaf_project_id)
-                    ? 'https://kaf.simur.org/seo/projects/' . urlencode($kaf_project_id) . '/seo-repair'
+                    ? 'https://kaf.simur.org/projects/' . urlencode($kaf_project_id) . '/seo-repair'
                     : 'https://kaf.simur.org';
                 ?>
 
@@ -1019,6 +1027,170 @@ class KAF_Admin {
         }
 
         update_user_meta(get_current_user_id(), 'kaf_upsell_dismissed_' . $version, time());
+        wp_send_json_success();
+    }
+
+    /**
+     * KAF sayfaları DIŞINDAKİ admin sayfalarında (dashboard, diğer eklenti sayfaları)
+     * plana göre cross-sell bildirimi. Diğer eklentilerin admin_notices üzerinden global
+     * reklam göstermesiyle aynı mekanizma. Plan kararı backend'de (account-meta.crossSell):
+     * ücretsiz paket → üst pakete yükselt; ücretli paket → kullanmadığı özellikleri rotasyonla.
+     * KAF kendi sayfalarında 3. parti notice'leri temizliyor (suppress_third_party_notices),
+     * orada zaten cross-sell kartı var — bu yüzden burada KAF ekranlarını atlıyoruz.
+     */
+    public function render_cross_sell_notice() {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        $screen = get_current_screen();
+        if ($screen && !empty($screen->id) && strpos($screen->id, 'kaf-connector') !== false) {
+            return; // KAF sayfasında kart zaten var — çiftleme yok
+        }
+        if (empty(get_option($this->main->option_name))) {
+            return; // bağlı değil
+        }
+        $dismissed_at = (int) get_user_meta(get_current_user_id(), 'kaf_crosssell_dismissed_' . self::CROSS_SELL_VERSION, true);
+        if (($dismissed_at + self::CROSS_SELL_HIDE_DAYS * DAY_IN_SECONDS) > time()) {
+            return; // bu kullanıcı kapatmış (CROSS_SELL_HIDE_DAYS gün)
+        }
+
+        $acct = $this->get_account_meta();
+        if (!$acct || empty($acct['crossSell']) || !is_array($acct['crossSell'])) {
+            return; // en üst paket, backend erişilemez veya eski backend
+        }
+        $cs   = $acct['crossSell'];
+        $mode = isset($cs['mode']) ? $cs['mode'] : '';
+
+        $title = ''; $body = ''; $cta_label = ''; $cta_url = '';
+        $coupon_code = ''; $coupon_rate = 0; $eyebrow = 'KAF PANEL';
+        if ($mode === 'upgrade') {
+            $plan      = isset($cs['planName']) ? (string) $cs['planName'] : '';
+            $title     = 'KAF AI ile Otomatik SEO’nun keyfini çıkartın';
+            $body      = $plan !== ''
+                ? sprintf('%s paketi sitenizdeki SEO hatalarını otomatik tespit edip kendiliğinden düzeltir; üstüne otomatik içerik üretimi, rakip anahtar kelime analizi ve backlink araçları tek panelde.', $plan)
+                : 'Üst pakette SEO hataları otomatik tespit edilip düzeltilir; tüm SEO otomasyon araçları açılır.';
+            // Kampanya kuponu (backend coupon + couponRate) — kart üstünde indirim rozeti + kod olarak gösterilir.
+            if (!empty($cs['coupon']) && !empty($cs['couponRate'])) {
+                $coupon_code = (string) $cs['coupon'];
+                $coupon_rate = (int) $cs['couponRate'];
+            }
+            $eyebrow   = 'SİZE ÖZEL TEKLİF';
+            $cta_label = isset($cs['ctaLabel']) ? (string) $cs['ctaLabel'] : 'Paketi yükselt';
+            $cta_url   = isset($cs['ctaUrl']) ? (string) $cs['ctaUrl'] : '';
+        } elseif ($mode === 'feature') {
+            $features = (isset($cs['features']) && is_array($cs['features'])) ? array_values($cs['features']) : array();
+            if (empty($features)) {
+                return;
+            }
+            // Günlük rotasyon — hep aynısını gösterme, özellikleri sırayla dolaş.
+            $idx       = ((int) gmdate('z')) % count($features);
+            $f         = is_array($features[$idx]) ? $features[$idx] : array();
+            $title     = isset($f['title']) ? (string) $f['title'] : 'KAF AI';
+            $body      = isset($f['body']) ? (string) $f['body'] : '';
+            $cta_label = isset($f['ctaLabel']) ? (string) $f['ctaLabel'] : 'Keşfet';
+            $cta_url   = isset($f['ctaUrl']) ? (string) $f['ctaUrl'] : '';
+        } else {
+            return;
+        }
+
+        if ($cta_url === '' || !preg_match('#^https?://#', $cta_url)) {
+            return; // CTA olmadan bildirim gösterme
+        }
+        $nonce = wp_create_nonce('kaf_connector_nonce');
+        $logo  = plugins_url('assets/kaf-logo.png', dirname(__FILE__));
+        ?>
+        <div class="kaf-xsell"
+             data-kaf-xsell-version="<?php echo esc_attr(self::CROSS_SELL_VERSION); ?>"
+             data-kaf-xsell-nonce="<?php echo esc_attr($nonce); ?>">
+            <button type="button" class="kaf-xsell-x" aria-label="Kapat">&times;</button>
+            <div class="kaf-xsell-inner">
+                <div class="kaf-xsell-logo"><img src="<?php echo esc_url($logo); ?>" alt="KAF AI" /></div>
+                <div class="kaf-xsell-main">
+                    <div class="kaf-xsell-eyebrow"><?php echo esc_html($eyebrow); ?></div>
+                    <div class="kaf-xsell-title"><?php echo esc_html($title); ?></div>
+                    <div class="kaf-xsell-sub"><?php echo esc_html($body); ?></div>
+                    <div class="kaf-xsell-actions">
+                        <a class="kaf-xsell-cta" href="<?php echo esc_url($cta_url); ?>" target="_blank" rel="noopener"><?php echo esc_html($cta_label); ?> <span aria-hidden="true">&rarr;</span></a>
+                        <?php if ($coupon_code !== ''): ?>
+                        <span class="kaf-xsell-coupon"><span class="kaf-xsell-code"><?php echo esc_html($coupon_code); ?></span> ödemede otomatik uygulanır</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php if ($coupon_code !== '' && $coupon_rate > 0): ?>
+                <div class="kaf-xsell-badge" aria-hidden="true">
+                    <span class="kaf-xsell-badge-num">%<?php echo (int) $coupon_rate; ?></span>
+                    <span class="kaf-xsell-badge-txt">İNDİRİM</span>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <style>
+        .kaf-xsell{position:relative;margin:16px 20px 18px 0;border-radius:14px;color:#fff;overflow:hidden;
+            background:linear-gradient(120deg,#3730a3 0%,#6d28d9 52%,#7c3aed 100%);box-shadow:0 10px 28px rgba(79,70,229,.28)}
+        .kaf-xsell:before{content:"";position:absolute;inset:0;pointer-events:none;
+            background:radial-gradient(circle at 90% -30%,rgba(255,255,255,.20),transparent 42%)}
+        .kaf-xsell-inner{position:relative;display:flex;align-items:center;gap:18px;padding:18px 24px}
+        .kaf-xsell-logo{flex:0 0 auto;width:88px;height:88px;display:flex;align-items:center;justify-content:center}
+        .kaf-xsell-logo img{width:88px;height:88px;display:block;border-radius:50%;filter:drop-shadow(0 3px 10px rgba(0,0,0,.32))}
+        .kaf-xsell-main{flex:1 1 auto;min-width:0}
+        .kaf-xsell-eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#c7d2fe;margin-bottom:5px}
+        .kaf-xsell-title{font-size:19px;font-weight:800;line-height:1.25;margin:0 0 5px;color:#fff}
+        .kaf-xsell-sub{font-size:13.5px;line-height:1.5;color:#e5e7fb;margin:0 0 13px;max-width:680px}
+        .kaf-xsell-actions{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+        .kaf-xsell-cta{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#4338ca!important;
+            font-weight:700;font-size:14px;padding:10px 20px;border-radius:9px;text-decoration:none;
+            box-shadow:0 5px 14px rgba(0,0,0,.20);transition:transform .12s,box-shadow .12s}
+        .kaf-xsell-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.28);color:#3730a3!important}
+        .kaf-xsell-coupon{font-size:12px;color:#e5e7fb}
+        .kaf-xsell-code{display:inline-block;font-weight:800;letter-spacing:.05em;color:#fff;
+            background:rgba(255,255,255,.16);border:1px dashed rgba(255,255,255,.55);border-radius:6px;padding:3px 10px;margin-right:6px}
+        .kaf-xsell-badge{flex:0 0 auto;width:88px;height:88px;border-radius:50%;
+            background:radial-gradient(circle at 35% 30%,#fde047,#f59e0b);color:#7c2d12;display:flex;flex-direction:column;
+            align-items:center;justify-content:center;transform:rotate(9deg);box-shadow:0 6px 16px rgba(0,0,0,.30);border:3px solid #fff}
+        .kaf-xsell-badge-num{font-size:25px;font-weight:900;line-height:1}
+        .kaf-xsell-badge-txt{font-size:10px;font-weight:800;letter-spacing:.10em;margin-top:1px}
+        .kaf-xsell-x{position:absolute;top:11px;right:13px;z-index:2;width:27px;height:27px;border:0;border-radius:50%;
+            background:rgba(255,255,255,.16);color:#fff;font-size:19px;line-height:1;cursor:pointer;transition:background .12s}
+        .kaf-xsell-x:hover{background:rgba(255,255,255,.32)}
+        @media (max-width:782px){.kaf-xsell-badge{display:none}.kaf-xsell-inner{flex-wrap:wrap;gap:14px}.kaf-xsell-sub{max-width:none}}
+        </style>
+        <script>
+        (function () {
+            if (window.__kafXsellBound) { return; }
+            window.__kafXsellBound = true;
+            document.addEventListener('click', function (e) {
+                var x = e.target && e.target.closest ? e.target.closest('.kaf-xsell-x') : null;
+                if (!x) { return; }
+                var card = x.closest('.kaf-xsell');
+                if (!card) { return; }
+                var b = new URLSearchParams();
+                b.append('action', 'kaf_crosssell_dismiss');
+                b.append('nonce', card.getAttribute('data-kaf-xsell-nonce'));
+                b.append('version', card.getAttribute('data-kaf-xsell-version'));
+                fetch(window.ajaxurl, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: b.toString()
+                });
+                card.style.display = 'none';
+            });
+        })();
+        </script>
+        <?php
+    }
+
+    public function crosssell_dismiss() {
+        check_ajax_referer('kaf_connector_nonce', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Yetkiniz yok.');
+            return;
+        }
+        $version = isset($_POST['version']) ? sanitize_text_field(wp_unslash($_POST['version'])) : '';
+        if (!preg_match('/^v[0-9]+$/', $version)) {
+            wp_send_json_error('Geçersiz versiyon.');
+            return;
+        }
+        update_user_meta(get_current_user_id(), 'kaf_crosssell_dismissed_' . $version, time());
         wp_send_json_success();
     }
 
