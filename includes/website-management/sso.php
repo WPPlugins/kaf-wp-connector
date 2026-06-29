@@ -58,15 +58,18 @@ class KAF_Manage_SSO {
         if ($this->is_nonce_used($payload['nonce'])) return $this->fail('nonce_replay');
         $this->mark_nonce_used($payload['nonce'], $now);
 
-        // Kullanıcı seç — payload.sub email eşleşeni, yoksa ilk admin
-        $user = null;
-        if (!empty($payload['sub'])) {
-            $user = get_user_by('email', $payload['sub']);
-            if (!$user) {
-                $admins = get_users(array('role' => 'administrator', 'number' => 1));
-                if (!empty($admins)) $user = $admins[0];
-            }
-        }
+        // Kullanıcı seç — KAF panelinden gelen her yönetim oturumu TAM YETKİYLE açar.
+        // Token'daki email ile WP user eşlemesi YAPILMAZ: o email WP'de düşük yetkili bir
+        // kullanıcıya (örn. subscriber) denk gelebilir ve kısıtlı admin paneli açardı.
+        // Her zaman site'ın ilk administrator'ı ile giriş yapılır.
+        // payload.sub yalnızca HMAC imza doğrulaması için taşınır; rol kararını etkilemez.
+        $admins = get_users(array(
+            'role'    => 'administrator',
+            'number'  => 1,
+            'orderby' => 'ID',
+            'order'   => 'ASC',
+        ));
+        $user = !empty($admins) ? $admins[0] : null;
         if (!$user) return $this->fail('no_admin_user');
 
         // Cookie set + redirect
