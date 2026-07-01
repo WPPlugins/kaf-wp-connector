@@ -3,7 +3,7 @@
 // KAF Connector — "İç Linkler" alt-menüsü.
 // kaf_internal_links option'ındaki (url → [{anchor, target}]) eklenmiş "İlgili Sayfalar"
 // linklerinin TAM listesini ayrı bir admin sayfasında render eder (redirect_list pattern'i).
-// Veri kaynağı: backend cluster-link-resolver -> apply_related_links -> kaf_internal_links.
+// Veri kaynağı: apply_related_links -> kaf_internal_links.
 
 if (!defined('ABSPATH')) {
     exit;

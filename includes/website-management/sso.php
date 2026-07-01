@@ -1,11 +1,9 @@
 <?php
 /**
  * KAF WP Connector — Website Management: SSO (One-Click WP Admin Login)
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §1
  *
  * KAF panelinden "WP Admin'e Git" tıklandığında HMAC-imzalı tek kullanımlık token ile
  * WordPress yönetici paneline şifresiz giriş. Token TTL 60s + nonce replay koruma.
- * Backend: backend/services/wordpress-manage.service.js#buildSsoRedirectUrl
  *
  * Plugin v1.4.0+ ile aktif.
  */

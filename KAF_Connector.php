@@ -1,9 +1,9 @@
 <?php
 /*
-Plugin Name: KAF WP Connector
+Plugin Name: KAF AI – SEO Automation
 Plugin URI: https://kaf.simur.org/wordpress-connector
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.12
+Version: 1.4.13
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -38,8 +38,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/rollback.php';
 require_once plugin_dir_path(__FILE__) . 'includes/site_mutation_log.php';
 require_once plugin_dir_path(__FILE__) . 'includes/redirect_list.php';
 require_once plugin_dir_path(__FILE__) . 'includes/internal_links_list.php';
-// Website Management (Plugin v1.4.0+) — kaf-wp-connector-v2.md
-// Faz A canlı (SSO + Users); Faz B/C/D stub (501 NOT_IMPLEMENTED_IN_THIS_VERSION).
+// Website Management
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/_stub.php';
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/sso.php';
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/users.php';
@@ -74,7 +73,7 @@ class KAF_Connector {
     public $site_mutation_log;
     public $redirect_list;
     public $internal_links_list;
-    // Website Management — kaf-wp-connector-v2.md
+    // Website Management
     public $manage_sso;
     public $manage_users;
     public $manage_plugins;
@@ -95,7 +94,7 @@ class KAF_Connector {
         $this->sitemap = new KAF_Sitemap($this);
         $this->robots = new KAF_Robots($this);
         $this->seo_repair_apply = new KAF_SEO_Repair_Apply($this);
-        // FAZ 2.6 — §8.3/8.5/8.6/8.7/8.8/8.9 filter'lar
+        // filter'lar
         $this->parse_time_filters = new KAF_Parse_Time_Filters($this);
         $this->indexation_control = new KAF_Indexation_Control($this);
         $this->link_rel_policy = new KAF_Link_Rel_Policy($this);
@@ -110,7 +109,7 @@ class KAF_Connector {
         $this->site_mutation_log = new KAF_Site_Mutation_Log($this);
         $this->redirect_list = new KAF_Redirect_List($this);
         $this->internal_links_list = new KAF_Internal_Links_List($this);
-        // Website Management handler'ları — kaf-wp-connector-v2.md
+        // Website Management handler'ları
         // Routes: includes/api.php (kaf/v1/manage/* prefix)
         $this->manage_sso      = new KAF_Manage_SSO($this);
         $this->manage_users    = new KAF_Manage_Users($this);

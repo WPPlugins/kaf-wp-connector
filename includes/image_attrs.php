@@ -1,13 +1,13 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/image_attrs.php
-// FAZ 2.6 — §8.8 Image Attribute Optimizasyonu.
+// Image Attribute Optimizasyonu.
 // 2 kod: IMAGES.FETCH_PRIORITY_MISSING + IMAGES.PRELOAD_CRITICAL_MISSING
 //
 // Policy: wp_options.kaf_image_attrs (JSON).
-//   {
-//     "fetchpriority_high_attachment_ids": [123, 456],
-//     "preload_critical": [{"url": "/wp-content/uploads/hero.webp", "as": "image", "type": "image/webp"}]
-//   }
+// {
+// "fetchpriority_high_attachment_ids": [123, 456],
+// "preload_critical": [{"url": "/wp-content/uploads/hero.webp", "as": "image", "type": "image/webp"}]
+// }
 
 if (!defined('ABSPATH')) {
     exit;

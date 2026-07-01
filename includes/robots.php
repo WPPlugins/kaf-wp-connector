@@ -182,7 +182,7 @@ class KAF_Robots {
 	        }
 	    }
 
-	    // FAZ 2.8 E2E fix: option'ı güncelle — get_sitemap_urls + robots_txt filter'ın
+	    // option'ı güncelle — get_sitemap_urls + robots_txt filter'ın
 	    // aynı kaynaktan okuması için. Önceden sadece fiziksel dosyaya yazılıyordu
 	    // → get-sitemaps endpoint'i her zaman boş dönüyordu.
 	    update_option('kaf_sitemap_urls', $clean_urls);

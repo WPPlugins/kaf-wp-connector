@@ -1,17 +1,17 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/hreflang_extensions.php
-// FAZ 2.6 — §8.7 Hreflang Extensions.
+// Hreflang Extensions.
 // 2 kod: INTL.HREFLANG_RETURN_MISSING (reciprocal hreflang inject) +
-//        INTL.INVALID_LANG_CODE (<html lang> normalize)
+// INTL.INVALID_LANG_CODE (<html lang> normalize)
 //
 // Policy:
-//   wp_options.kaf_hreflang_map  (JSON) {
-//     "pages": [
-//       { "url": "https://example.com/tr/x", "locale": "tr-TR",
-//         "alternates": [{"url":"https://example.com/en/x","locale":"en-US"}] }
-//     ]
-//   }
-//   wp_options.kaf_lang_code    (string, e.g. "tr-TR") — language_attributes override.
+// wp_options.kaf_hreflang_map  (JSON) {
+// "pages": [
+// { "url": "https://example.com/tr/x", "locale": "tr-TR",
+// "alternates": [{"url":"https://example.com/en/x","locale":"en-US"}] }
+// ]
+// }
+// wp_options.kaf_lang_code    (string, e.g. "tr-TR") — language_attributes override.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -46,8 +46,8 @@ class KAF_Hreflang_Extensions {
         $decoded = json_decode($raw, true);
         if (!is_array($decoded)) return;
 
-        // FAZ 2.8 E2E fix: MD §8.7 şemasına hizala →
-        //   {"map":[{"url":"...","alternates":[{"hreflang":"tr-TR","href":"..."}]}]}
+        // MD şemasına hizala →
+        // {"map":[{"url":"...","alternates":[{"hreflang":"tr-TR","href":"..."}]}]}
         // Eski kod `$decoded['pages']` + `locale` + `alternates[].{url,locale}` bekliyordu
         // ama set_map body'yi direk kaydediyor → render sessiz atlıyordu (bug #5).
         $pages = null;

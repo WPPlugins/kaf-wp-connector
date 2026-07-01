@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Code Snippets
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §3
  *
  * functions.php'ye dokunmadan KAF panelden PHP snippet enjekte etme.
  *
@@ -10,10 +9,10 @@
  *     active: bool, created_at: int, updated_at: int, error: ?str }
  *
  * Execution: plugins_loaded hook'unda aktif snippet'ler eval edilir.
- *  - Her snippet ayrı try/catch içinde → bir snippet'in hatası diğerlerini durdurmaz.
- *  - Throwable yakalanır + snippet `error` alanına yazılır + snippet otomatik PASİFLEŞTİRİLİR
+ * Her snippet ayrı try/catch içinde → bir snippet'in hatası diğerlerini durdurmaz.
+ * Throwable yakalanır + snippet `error` alanına yazılır + snippet otomatik PASİFLEŞTİRİLİR
  *    ("güvenli bozulma": tek hata sürekli error_log spam yaratmasın).
- *  - Fatal error yakalanamaz; ama register_shutdown_function ile son çalışan snippet
+ * Fatal error yakalanamaz; ama register_shutdown_function ile son çalışan snippet
  *    `kaf_snippet_last_executing` transient'inde tutulur, fatal'da admin uyarı görür.
  *
  * Güvenlik: snippet ekleme/güncelleme yalnızca KAF auth'lu (X-KAF-Auth) request'le yapılır

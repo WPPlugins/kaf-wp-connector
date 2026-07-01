@@ -5,7 +5,7 @@
 // header'ı enjekte eder. Plugin'in mutation filter'ları bu request geldiğinde
 // is_crawler_request() = true görür ve raw içeriği döndürür; böylece audit
 // skoru pixel/WP mutation'larıyla maskelenmeden kök nedeni ölçer
-// (development-rules.md §7.2 Health Score + KAF Koruması).
+// (development-rules.md Health Score + KAF Koruması).
 
 if (!defined('ABSPATH')) {
     exit;

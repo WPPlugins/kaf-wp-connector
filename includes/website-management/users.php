@@ -1,10 +1,9 @@
 <?php
 /**
  * KAF WP Connector — Website Management: WP Kullanıcı Yönetimi
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §1
  *
  * Site WP kullanıcılarını KAF panelden listele/oluştur/güncelle/şifre sıfırla/sil.
- * Plugin v1.4.0+ ile aktif (Faz A).
+ * Plugin v1.4.0+ ile aktif.
  *
  * Endpoint: kaf/v1/manage/users (route registration: includes/api.php)
  */

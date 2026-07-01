@@ -441,14 +441,14 @@ class KAF_API {
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
-		// KAF SEO Repair — apply-batch (9 kategori fan-out, §6.2)
+		// KAF SEO Repair — apply-batch (9 kategori fan-out)
 		register_rest_route('kaf/v1', '/seo-repair/apply-batch', array(
 		    'methods' => 'POST',
 		    'callback' => array($this->main->seo_repair_apply, 'apply_batch'),
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
-		// T15 — restore-batch: backend rollback isteğiyle batchId'ye ait mutation'ların
+		// restore-batch: backend rollback isteğiyle batchId'ye ait mutation'ların
 		// "before" değerini kaf_mutation_history'den okuyup post_meta/post_content'e geri yazar.
 		// 7-gün retention: >7gün entry'ler restore edilmez, inline temizlenir.
 		register_rest_route('kaf/v1', '/seo-repair/restore-batch', array(
@@ -457,9 +457,9 @@ class KAF_API {
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
-		// === FAZ 2.6 ===
+		// === ===
 
-		// §8.3 Parse-time filter config (defer/preload/mixed-content)
+		// Parse-time filter config (defer/preload/mixed-content)
 		register_rest_route('kaf/v1', '/seo-repair/parse-time-config', array(
 		    array(
 		        'methods' => 'POST',
@@ -473,7 +473,7 @@ class KAF_API {
 		    ),
 		));
 
-		// §8.5 Indexation control (wp_robots filter kuralları)
+		// Indexation control (wp_robots filter kuralları)
 		register_rest_route('kaf/v1', '/seo-repair/indexation-rules', array(
 		    array(
 		        'methods' => 'POST',
@@ -487,7 +487,7 @@ class KAF_API {
 		    ),
 		));
 
-		// §8.6 Link rel policy (external nofollow / internal strip nofollow)
+		// Link rel policy (external nofollow / internal strip nofollow)
 		register_rest_route('kaf/v1', '/seo-repair/link-rel-policy', array(
 		    array(
 		        'methods' => 'POST',
@@ -501,7 +501,7 @@ class KAF_API {
 		    ),
 		));
 
-		// §8.7 Hreflang map + lang-code
+		// Hreflang map + lang-code
 		register_rest_route('kaf/v1', '/seo-repair/hreflang-map', array(
 		    'methods' => 'POST',
 		    'callback' => array($this->main->hreflang_extensions, 'set_map'),
@@ -519,7 +519,7 @@ class KAF_API {
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
-		// §8.8 Image attrs (fetchpriority + preload critical)
+		// Image attrs (fetchpriority + preload critical)
 		register_rest_route('kaf/v1', '/seo-repair/image-attrs', array(
 		    array(
 		        'methods' => 'POST',
@@ -533,7 +533,7 @@ class KAF_API {
 		    ),
 		));
 
-		// §8.9 Redirect rules (trailing slash + custom)
+		// Redirect rules (trailing slash + custom)
 		register_rest_route('kaf/v1', '/seo-repair/redirect-rules', array(
 		    array(
 		        'methods' => 'POST',
@@ -547,17 +547,15 @@ class KAF_API {
 		    ),
 		));
 
-		// §8.4 Health endpoint (FAZ 2.7)
+		// Health endpoint 
 		register_rest_route('kaf/v1', '/seo-repair/health', array(
 		    'methods' => 'GET',
 		    'callback' => array($this->main->health, 'get_health'),
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
-		// ── Website Management (Plugin v1.4.0+) ───────────────────────────
-		// Roadmap: kaf-wp-connector-v2.md
+		// ── Website Management ────────────────────────────────────────────
 		// Handler dosyaları: includes/website-management/{sso,users,plugins,themes,core,snippets,content,backup}.php
-		// Faz A canlı (SSO + Users), Faz B/C/D stub (501 NOT_IMPLEMENTED_IN_THIS_VERSION).
 		$auth = array($this, 'check_api_permission');
 		$sso  = $this->main->manage_sso;
 		$usr  = $this->main->manage_users;
@@ -568,14 +566,14 @@ class KAF_API {
 		$cnt  = $this->main->manage_content;
 		$bkp  = $this->main->manage_backup;
 
-		// §1 SSO — public route, token query'de doğrulanır (HMAC + nonce + 60s TTL)
+		// SSO — public route, token query'de doğrulanır (HMAC + nonce + 60s TTL)
 		register_rest_route('kaf/v1', '/manage/sso/login', array(
 		    'methods' => 'GET',
 		    'callback' => array($sso, 'login'),
 		    'permission_callback' => array($sso, 'check_permission')
 		));
 
-		// §1 Users CRUD (Faz A — real impl)
+		// Users CRUD
 		// Not: kaf/v1/users (line ~198) Auto SEO Blog yazar seçicisi için ayrı bir endpoint;
 		// site management user CRUD'u /manage/users altında ayrı yaşar (çakışmamak için).
 		register_rest_route('kaf/v1', '/manage/users', array(
@@ -592,7 +590,7 @@ class KAF_API {
 		    'permission_callback' => $auth
 		));
 
-		// §2 Plugins (Faz B — stub, plugin v1.5.0+'da gerçek)
+		// Plugins
 		register_rest_route('kaf/v1', '/manage/plugins',           array('methods' => 'GET',  'callback' => array($plg, 'list_plugins'),    'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/plugins/abandoned', array('methods' => 'GET',  'callback' => array($plg, 'list_abandoned'),  'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/plugins/install',   array('methods' => 'POST', 'callback' => array($plg, 'install_plugin'),  'permission_callback' => $auth));
@@ -602,14 +600,14 @@ class KAF_API {
 		register_rest_route('kaf/v1', '/manage/plugins/(?P<slug>[A-Za-z0-9_\-\/.]+)/auto-update',  array('methods' => 'POST',   'callback' => array($plg, 'set_auto_update'),   'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/plugins/(?P<slug>[A-Za-z0-9_\-\/.]+)/lock',         array('methods' => 'POST',   'callback' => array($plg, 'set_version_lock'),  'permission_callback' => $auth));
 
-		// §2 Themes (Faz B — stub)
+		// Themes
 		register_rest_route('kaf/v1', '/manage/themes',                                            array('methods' => 'GET',    'callback' => array($thm, 'list_themes'),    'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/themes/install',                                    array('methods' => 'POST',   'callback' => array($thm, 'install_theme'),  'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/themes/(?P<slug>[A-Za-z0-9_\-]+)/activate',         array('methods' => 'POST',   'callback' => array($thm, 'activate_theme'), 'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/themes/(?P<slug>[A-Za-z0-9_\-]+)',                  array('methods' => 'DELETE', 'callback' => array($thm, 'delete_theme'),   'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/themes/(?P<slug>[A-Za-z0-9_\-]+)/update',           array('methods' => 'POST',   'callback' => array($thm, 'update_theme'),   'permission_callback' => $auth));
 
-		// §3 WP Core + Snippets (Faz C — stub)
+		// WP Core + Snippets
 		register_rest_route('kaf/v1', '/manage/core/info',                  array('methods' => 'GET',  'callback' => array($cor, 'get_info'),             'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/core/update',                array('methods' => 'POST', 'callback' => array($cor, 'update_core'),          'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/core/translations/update',   array('methods' => 'POST', 'callback' => array($cor, 'update_translations'),  'permission_callback' => $auth));
@@ -624,7 +622,7 @@ class KAF_API {
 		    array('methods' => 'DELETE', 'callback' => array($snp, 'delete_snippet'), 'permission_callback' => $auth)
 		));
 
-		// §5 İçerik + Yedekleme (Faz D — stub)
+		// İçerik + Yedekleme
 		register_rest_route('kaf/v1', '/manage/content/posts',                  array('methods' => 'GET',   'callback' => array($cnt, 'list_posts'),         'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/content/posts/(?P<id>\d+)',      array('methods' => 'PATCH', 'callback' => array($cnt, 'update_post_status'), 'permission_callback' => $auth));
 		register_rest_route('kaf/v1', '/manage/content/posts/bulk-delete',      array('methods' => 'POST',  'callback' => array($cnt, 'bulk_delete_posts'),  'permission_callback' => $auth));
@@ -682,7 +680,7 @@ class KAF_API {
 
     // Site bilgilerini döndüren fonksiyon
     public function get_site_info() {
-        // FAZ 2.8 E2E fix: plugin_version dinamik (get_plugin_data) — önceden hardcoded '1.0.0'
+        // plugin_version dinamik (get_plugin_data) — önceden hardcoded '1.0.0'
         if (!function_exists('get_plugin_data')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }

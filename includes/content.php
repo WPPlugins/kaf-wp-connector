@@ -38,7 +38,7 @@ class KAF_Content {
     // Meta etiketlerini HTML'e ekleyen fonksiyon
     // NOT: <title> artık burada echo edilmez — pre_get_document_title / document_title_parts
     // filter'ları theme'in doğal wp_head_title() / _wp_render_title_tag() render'ını override eder.
-    // Direct echo + filter ikisi birden duplicate <title> tag üretiyordu (FAZ 2.8 E2E fix).
+    // Direct echo + filter ikisi birden duplicate <title> tag üretiyordu .
     public function add_meta_tags() {
         global $post;
 

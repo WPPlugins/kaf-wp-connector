@@ -3,7 +3,7 @@
 // KAF Connector — "404 Yönlendirmeleri" alt-menüsü.
 // kaf_redirect_rules.custom[] içindeki {from,to,status} 404→301 kurallarının TAM listesini
 // ayrı bir admin sayfasında render eder (ana panele band eklemek yerine — site_mutation_log
-// pattern'i). Veri kaynağı backend redirect-resolver -> apply_url_redirects -> kaf_redirect_rules.
+// pattern'i). Veri kaynağı apply_url_redirects -> kaf_redirect_rules.
 
 if (!defined('ABSPATH')) {
     exit;

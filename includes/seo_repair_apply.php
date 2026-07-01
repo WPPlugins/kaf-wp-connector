@@ -1,20 +1,20 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/seo_repair_apply.php
-// FAZ 2.4 — Mutation Apply Endpoint (§8.1)
-// Backend wp-worker (kaf-wordpress-worker, FAZ 2.5) tek POST ile 9 kategori
+// Mutation Apply Endpoint
+// KAF Panel tek POST ile birden Ã§ok kategori
 // mutation'ı plugin'e gönderir; bu sınıf server-side fan-out yaparak
 // kategori başına helper fonksiyonu çalıştırır, aggregate response döndürür.
 //
 // Kategori post_meta stratejisi:
-//   - titles / descriptions: mevcut agresif SEO plugin fallback (meta_operations
-//     deseni) — 13+ plugin key + KAF kendi `_kaf_seo_*`
-//   - og_* / canonical / meta_robots: KAF-owned `_kaf_*` post_meta; render
-//     `wp_head` action ile enjekte (render_seo_head)
-//   - headings: mevcut headings_operations re-use (DOMDocument parse)
-//   - image_alts: WP native `_wp_attachment_image_alt`
-//   - schemas: KAF `_kaf_schema_jsonld` post_meta + wp_head JSON-LD render
+// titles / descriptions: mevcut agresif SEO plugin fallback (meta_operations
+// deseni) — 13+ plugin key + KAF kendi `_kaf_seo_*`
+// og_* / canonical / meta_robots: KAF-owned `_kaf_*` post_meta; render
+// `wp_head` action ile enjekte (render_seo_head)
+// headings: mevcut headings_operations re-use (DOMDocument parse)
+// image_alts: WP native `_wp_attachment_image_alt`
+// schemas: KAF `_kaf_schema_jsonld` post_meta + wp_head JSON-LD render
 //
-// Batch size cap: 100 satır/kategori (§6.2 PHP max_execution_time güvenliği).
+// Batch size cap: 100 satır/kategori (PHP max_execution_time güvenliği).
 
 if (!defined('ABSPATH')) {
     exit;
@@ -30,22 +30,22 @@ class KAF_SEO_Repair_Apply {
     public function __construct($main) {
         $this->main = $main;
         add_action('wp_head', array($this, 'render_seo_head'), 2);
-        // FAZ 2.8 E2E fix: KAF canonical varsa WP Core'un rel_canonical'ını kaldır
+        // KAF canonical varsa WP Core'un rel_canonical'ını kaldır
         // → duplicate <link rel="canonical"> çakışması engellenir.
         add_action('template_redirect', array($this, 'maybe_remove_core_canonical'));
-        // FAZ 2.8: Headings render layer — DOM parse/replace the_content filter'ında.
+        // Headings render layer — DOM parse/replace the_content filter'ında.
         add_filter('the_content', array($this, 'apply_headings_override'), 9);
-        // FAZ 2.8: img loading=lazy policy (site-level)
+        // img loading=lazy policy (site-level)
         add_filter('wp_get_attachment_image_attributes', array($this, 'apply_image_loading_policy'), 10, 3);
-        // FAZ 2.8: per-src image alt + loading injection (the_content filter)
+        // per-src image alt + loading injection (the_content filter)
         add_filter('the_content', array($this, 'apply_image_attrs_by_src'), 8);
-        // FAZ 2.9 Phase C: HTTP security headers (HSTS, X-Frame-Options)
+        // HTTP security headers (HSTS, X-Frame-Options)
         add_action('send_headers', array($this, 'render_security_headers'));
-        // FAZ 2.9 Phase C: custom CSS inject (mobile/font-size fix)
+        // custom CSS inject (mobile/font-size fix)
         add_action('wp_head', array($this, 'render_custom_css'), 99);
     }
 
-    // FAZ 2.9 Phase C — security_headers (TECHNICAL.HSTS_MISSING, XFRAME_OPTIONS_MISSING)
+    // security_headers (TECHNICAL.HSTS_MISSING, XFRAME_OPTIONS_MISSING)
     // Body: {security_headers: [{hsts_max_age, hsts_include_subdomains, hsts_preload, xframe_options, csp_frame_ancestors}]}
     private function apply_security_headers($rows) {
         $applied = 0;
@@ -85,7 +85,7 @@ class KAF_SEO_Repair_Apply {
         }
     }
 
-    // FAZ 2.9 Phase C — custom_css (MOBILE.FONT_SIZE_TOO_SMALL, UX.FONT_SIZE_TOO_SMALL_GENERAL,
+    // custom_css (MOBILE.FONT_SIZE_TOO_SMALL, UX.FONT_SIZE_TOO_SMALL_GENERAL,
     // MOBILE.CONTENT_OVERFLOW, MOBILE.FIXED_WIDTH_LAYOUT, MOBILE.TAP_TARGETS_TOO_CLOSE)
     // Body: {custom_css: [{css: "@media..."}]}  — site-level CSS merge
     private function apply_custom_css($rows) {
@@ -114,7 +114,7 @@ class KAF_SEO_Repair_Apply {
         echo '<style id="kaf-custom-css">' . "\n" . $css . "\n" . '</style>' . "\n";
     }
 
-    // FAZ 2.8 — the_content filter: post_meta _kaf_image_alt_map + _kaf_image_loading_map
+    // the_content filter: post_meta _kaf_image_alt_map + _kaf_image_loading_map
     // ile img src'sine göre alt + loading attribute'larını inject et.
     public function apply_image_attrs_by_src($content) {
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) {
@@ -184,26 +184,26 @@ class KAF_SEO_Repair_Apply {
             'headings'         => 'apply_headings',
             'image_alts'       => 'apply_image_alts',
             'schemas'          => 'apply_schemas',
-            // FAZ 2.8 — yeni kategoriler
+            // yeni kategoriler
             'removals'             => 'apply_removals',
             'image_loading'        => 'apply_image_loading',
             'meta_injects'         => 'apply_meta_injects',
             'lang_code'            => 'apply_lang_code',
-            // FAZ 2.8 final 9-code coverage
+            // final 9-code coverage
             'hreflang_self'        => 'apply_hreflang_self',
             'image_alt_by_src'     => 'apply_image_alt_by_src',
             'image_loading_by_src' => 'apply_image_loading_by_src',
-            // FAZ 2.9 — C-class Phase A (11 kod)
+            // C-class (11 kod)
             'url_redirects'        => 'apply_url_redirects',
             'business_info'        => 'apply_business_info',
             'post_slug'            => 'apply_post_slug',
-            // İç linkleme — "İlgili Sayfalar" bloğu (cluster-link-resolver, deterministik)
+            // İç linkleme — "İlgili Sayfalar" bloğu (deterministik)
             'internal_links'       => 'apply_related_links',
-            // FAZ 2.9 — C-class Phase B (LLM content rewrite — 37 kod ortak altyapı)
+            // C-class (LLM content rewrite — 37 kod ortak altyapı)
             'content_body'         => 'apply_content_body',
             'page_create'          => 'apply_page_create',
             'post_status_update'   => 'apply_post_status_update',
-            // FAZ 2.9 — C-class Phase C (yapılabilir "kapsam dışı" — 8 kod)
+            // C-class (yapılabilir "kapsam dışı" — 8 kod)
             'security_headers'     => 'apply_security_headers',
             'custom_css'           => 'apply_custom_css',
         );
@@ -239,7 +239,7 @@ class KAF_SEO_Repair_Apply {
             }
         }
 
-        // FAZ 2.7: son batch meta'sını health endpoint için kaydet
+        // son batch meta'sını health endpoint için kaydet
         if (class_exists('KAF_Health')) {
             KAF_Health::record_batch($batch_id, $results);
         }
@@ -389,8 +389,8 @@ class KAF_SEO_Repair_Apply {
 
         array_unshift($hist, $entry);
 
-        // T15: 7-gün retention — eski batch history'sini inline temizle. Restore window
-        // backend'de de ROLLBACK_WINDOW_DAYS=7. WP DB şişmesin: rollback edilemeyecek
+        // 7-gün retention — eski batch history'sini inline temizle. Restore window
+        // rollback penceresi 7 gÃ¼n. WP DB şişmesin: rollback edilemeyecek
         // batch'leri taşımanın anlamı yok.
         $hist = self::prune_history_inline($hist);
 
@@ -403,9 +403,9 @@ class KAF_SEO_Repair_Apply {
         }
     }
 
-    // T15 — 7-gün retention helper. Hem record_history sırasında hem restore_batch
+    // 7-gün retention helper. Hem record_history sırasında hem restore_batch
     // sırasında çağrılır; iso8601 'at' alanı eski olanları çıkarır. Eski entry'ler
-    // zaten backend ROLLBACK_WINDOW_DAYS=7 sonrası listRollbackBatches'te de listelenmez.
+    // zaten 7 günlük rollback penceresi sonrası panelde de listelenmez.
     public static function prune_history_inline($hist) {
         if (!is_array($hist)) return array();
         $cutoff = time() - (7 * 86400);
@@ -420,17 +420,17 @@ class KAF_SEO_Repair_Apply {
         return $out;
     }
 
-    // T15 — restore-batch handler. Backend wordpressApplyQueue 'revert-batch' job'undan
+    // restore-batch handler. KAF panel geri-alma isteÄinden
     // gelir. batchId'ye ait 'before' değerlerini kaf_mutation_history'den okuyup
     // post_meta/post_column'a geri yazar. 7-gün retention; eski batch'ler reddedilir.
     //
-    // Kapsam (T15 ilk tur, 9 post-bound kategori):
-    //   titles, descriptions, og_titles, og_descriptions, canonicals, meta_robots,
-    //   headings, image_alts, schemas + post_slug, content_body
+    // Kapsam (ilk tur, 9 post-bound kategori):
+    // titles, descriptions, og_titles, og_descriptions, canonicals, meta_robots,
+    // headings, image_alts, schemas + post_slug, content_body
     // Kapsam dışı (kalıcı, restore edilmiyor):
-    //   security_headers, custom_css, business_info, page_create, removals,
-    //   image_loading*, hreflang_self, lang_code, url_redirects, meta_injects
-    //   → "skipped_unsupported_category" sayacında raporlanır.
+    // security_headers, custom_css, business_info, page_create, removals,
+    // image_loading*, hreflang_self, lang_code, url_redirects, meta_injects
+    // → "skipped_unsupported_category" sayacında raporlanır.
     public function restore_batch($request) {
         $body = is_array($request) ? $request : (method_exists($request, 'get_json_params') ? $request->get_json_params() : array());
         if (!is_array($body)) {
@@ -549,9 +549,9 @@ class KAF_SEO_Repair_Apply {
 
     // ===== Writers =====
 
-    // FAZ 2.5: post_id veya url ile lookup — backend URL gönderirse plugin
+    // post_id veya url ile lookup — backend URL gönderirse plugin
     // `url_to_postid` ile post_id'ye çevirir (permalink-friendly site şart).
-    // FAZ 2.8: host rewrite — dev/staging ortamlarında backend project.domain
+    // host rewrite — dev/staging ortamlarında backend project.domain
     // (host.docker.internal, intranet FQDN) WP home_url host'undan farklı olabilir.
     // url_to_postid strict host match yapar → 0 döner, mutation skipped.
     // Path eşleşiyorsa kabul et (prod'da zaten aynı host).
@@ -656,7 +656,7 @@ class KAF_SEO_Repair_Apply {
     }
 
     private function apply_headings($rows) {
-        // FAZ 2.8 — Batch-level merge: aynı post_id'ye birden fazla headings row
+        // Batch-level merge: aynı post_id'ye birden fazla headings row
         // (örn. H1_MULTIPLE 2 ayrı remove_h1_by_text rule üretir) geldiğinde
         // her biri post_meta'yı override etmesin — array-type key'leri append et.
         $per_post = array();
@@ -711,7 +711,7 @@ class KAF_SEO_Repair_Apply {
         });
     }
 
-    // FAZ 2.8 — removals (META_REFRESH vb.) site-level policy kategorisi
+    // removals (META_REFRESH vb.) site-level policy kategorisi
     private function apply_removals($rows) {
         // URL granularite — her row'un target'ını kaf_removals option'ına URL bazlı kaydet
         $map = json_decode(get_option('kaf_removals', 'null'), true);
@@ -730,7 +730,7 @@ class KAF_SEO_Repair_Apply {
     }
 
     // İç linkleme — "İlgili Sayfalar" bloğunu post_content sonuna ekler. Deterministik
-    // (backend cluster-link-resolver planı). İdempotent: blok HTML marker ile sarılır, re-apply
+    //. İdempotent: blok HTML marker ile sarılır, re-apply
     // mevcut bloğu değiştirir (dublike etmez). Admin "İç Linkler" sayfası için kaf_internal_links
     // option'a (url → links) kayıt yazılır.
     // Body: {internal_links: [{url, links: [{anchor, target}]}]}
@@ -781,7 +781,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
-    // FAZ 2.9 Phase B — content_body: LLM-generated post body rewrite (post_content update)
+    // content_body: LLM-generated post body rewrite (post_content update)
     // 32 kod (LONG_PARAGRAPHS, LOW_WORD_COUNT, LOREM_IPSUM, FRESHNESS, TOPICAL, TRUST,
     // TRUST.KEYWORD_STUFFING, UX.CTA_MISSING, LINKS.*, INTERNAL_LINKS.*, INTENT.*) için ortak handler.
     // Body: {content_body: [{url, body, backup: true/false, keep_shortcodes: true/false}]}
@@ -820,10 +820,10 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
-    // FAZ 2.9 Phase B — page_create: EEAT.ABOUT_CONTACT / AUTHOR_PAGE / LEGAL_PAGES
-    //                + Auto SEO Blog (D1 enriched fields)
+    // page_create: EEAT.ABOUT_CONTACT / AUTHOR_PAGE / LEGAL_PAGES
+    // + Auto SEO Blog (D1 enriched fields)
     // Body: {page_create: [{title, content, slug, post_type, status,
-    //                       category_ids?, tags?, featured_image_url?, excerpt?, author_id?}]}
+    // category_ids?, tags?, featured_image_url?, excerpt?, author_id?}]}
     // Eksik alanlar tolere edilir — EEAT akışı çekirdek alanları yollar.
     // Idempotent: aynı slug varsa skip (duplicate yaratma).
     private function apply_page_create($rows) {
@@ -832,6 +832,8 @@ class KAF_SEO_Repair_Apply {
         // için her oluşturulan post'un `id`, `url`, `edit_url` bilgisini response'a ekleriz.
         // Response'un en sonunda `created` key'i olarak döner.
         $created = array();
+        // Aynı slug mevcut bir yayınlanmış içeriğe denk gelirse kopya oluşturmaz; eşleşmeyi döndürür.
+        $matched = array();
         foreach ($rows as $row) {
             $title = sanitize_text_field($row['title'] ?? '');
             $content = wp_kses_post($row['content'] ?? '');
@@ -851,39 +853,88 @@ class KAF_SEO_Repair_Apply {
             $featured_image_url = isset($row['featured_image_url']) && is_string($row['featured_image_url']) ? trim($row['featured_image_url']) : '';
 
             if (empty($title) || empty($content) || empty($slug)) { $skipped++; continue; }
-            // Duplicate check — aynı slug + post_type
+
+            // Aynı slug + post_type mevcutsa kopya oluşturma:
+            // • Taslak → içeriği güncelle + istenen statüye çek (eski gövde yedeklenir).
+            // • Yayınlanmış → oluşturma; `matched` olarak döndür.
+            // Statüler explicit — 'any' taslakları kapsamaz.
             $existing = get_posts(array(
-                'name' => $slug, 'post_type' => $post_type, 'post_status' => 'any', 'numberposts' => 1
+                'name' => $slug, 'post_type' => $post_type, 'numberposts' => 1,
+                'post_status' => array('publish', 'future', 'draft', 'pending', 'private', 'auto-draft')
             ));
-            if (!empty($existing)) { $skipped++; continue; }
+            $target_id = 0;
+            $reused = null;
+            if (!empty($existing)) {
+                $ex = $existing[0];
+                if (in_array($ex->post_status, array('draft', 'pending', 'auto-draft'), true)) {
+                    // Taslağı güncelle — eski gövdeyi yedekle (5'li rotasyon).
+                    global $wpdb;
+                    $backup_limit = 5;
+                    $old_backups = $wpdb->get_col($wpdb->prepare(
+                        "SELECT meta_key FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s ORDER BY meta_key ASC",
+                        $ex->ID, '_kaf_ai_backup_%'
+                    ));
+                    if (count($old_backups) >= $backup_limit) {
+                        delete_post_meta($ex->ID, $old_backups[0]);
+                    }
+                    update_post_meta($ex->ID, '_kaf_ai_backup_' . time(), $ex->post_content);
 
-            $insert_args = array(
-                'post_title' => $title,
-                'post_content' => $content,
-                'post_name' => $slug,
-                'post_type' => $post_type,
-                'post_status' => $status,
-            );
-            if (!empty($excerpt)) {
-                $insert_args['post_excerpt'] = $excerpt;
-            }
-            if ($author_id > 0 && get_userdata($author_id)) {
-                $insert_args['post_author'] = $author_id;
+                    $upd = array(
+                        'ID' => $ex->ID,
+                        'post_title' => $title,
+                        'post_content' => $content,
+                        'post_status' => $status,
+                    );
+                    if (!empty($excerpt)) { $upd['post_excerpt'] = $excerpt; }
+                    if ($author_id > 0 && get_userdata($author_id)) { $upd['post_author'] = $author_id; }
+                    $res = wp_update_post($upd, true);
+                    if (is_wp_error($res)) {
+                        $errors[] = array('id' => $ex->ID, 'msg' => $res->get_error_message());
+                        continue;
+                    }
+                    $target_id = (int) $ex->ID;
+                    $reused = 'draft';
+                } else {
+                    // Yayınlanmış içerik var — kopya oluşturma, eşleşmeyi döndür.
+                    $matched[] = array(
+                        'id' => (int) $ex->ID,
+                        'url' => get_permalink($ex->ID) ?: '',
+                        'status' => $ex->post_status,
+                        'slug' => $slug,
+                    );
+                    $skipped++;
+                    continue;
+                }
+            } else {
+                $insert_args = array(
+                    'post_title' => $title,
+                    'post_content' => $content,
+                    'post_name' => $slug,
+                    'post_type' => $post_type,
+                    'post_status' => $status,
+                );
+                if (!empty($excerpt)) {
+                    $insert_args['post_excerpt'] = $excerpt;
+                }
+                if ($author_id > 0 && get_userdata($author_id)) {
+                    $insert_args['post_author'] = $author_id;
+                }
+
+                $new_id = wp_insert_post($insert_args, true);
+                if (is_wp_error($new_id)) {
+                    $errors[] = array('id' => 0, 'msg' => $new_id->get_error_message());
+                    continue;
+                }
+                $target_id = (int) $new_id;
             }
 
-            $new_id = wp_insert_post($insert_args, true);
-            if (is_wp_error($new_id)) {
-                $errors[] = array('id' => 0, 'msg' => $new_id->get_error_message());
-                continue;
-            }
-
-            // Kaf marker — bu sayfayı KAF'ın oluşturduğunu işaretle (audit/rollback için)
-            update_post_meta($new_id, '_kaf_auto_created', 1);
-            update_post_meta($new_id, '_kaf_auto_created_at', current_time('mysql'));
+            // Kaf marker — bu sayfayı KAF'ın oluşturduğunu/yönettiğini işaretle (audit/rollback için)
+            update_post_meta($target_id, '_kaf_auto_created', 1);
+            update_post_meta($target_id, '_kaf_auto_created_at', current_time('mysql'));
             // Hangi apply-batch'ten geldi — KAF AI İçerikleri admin sayfası "Batch / Kaynak"
             // kolonunda gösterir (auto-seo-blog-XYZ veya başka batch prefix'leri).
             if (!empty($this->current_batch_id)) {
-                update_post_meta($new_id, '_kaf_batch_id', $this->current_batch_id);
+                update_post_meta($target_id, '_kaf_batch_id', $this->current_batch_id);
             }
 
             // Kategori bağla — sadece geçerli term_id'leri (term_exists kontrolü).
@@ -894,42 +945,44 @@ class KAF_SEO_Repair_Apply {
                     if (term_exists($cid, 'category')) $valid_cats[] = $cid;
                 }
                 if (!empty($valid_cats)) {
-                    wp_set_post_categories($new_id, $valid_cats, false);
+                    wp_set_post_categories($target_id, $valid_cats, false);
                 }
             }
 
             // Tag'leri bağla — wp_set_post_tags otomatik yeni tag yaratır.
             if ($post_type === 'post' && !empty($tags)) {
-                wp_set_post_tags($new_id, $tags, false);
+                wp_set_post_tags($target_id, $tags, false);
             }
 
             // Featured image — backend'in gönderdiği URL'i sideload edip post thumbnail set et.
             // sideload_featured_image() uzantısız CDN URL'lerini (Unsplash) ve &amp; entity'li
             // URL'leri de doğru işler; çıplak media_sideload_image() bunları reddediyordu.
-            if (!empty($featured_image_url)) {
-                $attachment_id = $this->sideload_featured_image($featured_image_url, $new_id, $title);
+            // Taslak reuse'da mevcut thumbnail varsa üzerine yazmayız (yalnız boşsa set edilir).
+            if (!empty($featured_image_url) && !has_post_thumbnail($target_id)) {
+                $attachment_id = $this->sideload_featured_image($featured_image_url, $target_id, $title);
                 if (!is_wp_error($attachment_id) && (int) $attachment_id > 0) {
-                    set_post_thumbnail($new_id, (int) $attachment_id);
+                    set_post_thumbnail($target_id, (int) $attachment_id);
                 } else if (is_wp_error($attachment_id)) {
                     // Best-effort: sideload başarısız olursa post oluşmuş kalsın, sadece log.
-                    error_log('[KAF] featured image sideload failed for post ' . $new_id . ': ' . $attachment_id->get_error_message());
+                    error_log('[KAF] featured image sideload failed for post ' . $target_id . ': ' . $attachment_id->get_error_message());
                 }
             }
 
-            // Post oluşturuldu; permalink + edit URL'i response'a kaydet (KAF panel deep-link için).
+            // Post oluşturuldu/güncellendi; permalink + edit URL'i response'a kaydet (KAF panel deep-link için).
             // get_edit_post_link admin user context gerektirir (REST handler'da boş döner) →
-            // admin_url ile manuel kuruyoruz; sürekli çalışır.
+            // admin_url ile manuel kuruyoruz; sürekli çalışır. `reused` alanı taslak-yeniden-kullanımını işaretler.
             $created[] = array(
-                'id' => (int) $new_id,
-                'url' => get_permalink($new_id) ?: '',
-                'edit_url' => admin_url("post.php?post={$new_id}&action=edit"),
-                'status' => $status,
+                'id' => $target_id,
+                'url' => get_permalink($target_id) ?: '',
+                'edit_url' => admin_url("post.php?post={$target_id}&action=edit"),
+                'status' => get_post_status($target_id) ?: $status,
                 'slug' => $slug,
+                'reused' => $reused,
             );
 
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'created' => $created);
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'created' => $created, 'matched' => $matched);
     }
 
     // Featured image'i URL'den indirip post thumbnail olarak ekler.
@@ -1051,9 +1104,9 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors, 'updated' => $updated);
     }
 
-    // FAZ 2.9 — url_redirects: site-level URL normalization toggle flags
+    // url_redirects: site-level URL normalization toggle flags
     // Body: {url_redirects: [{type: "force_lowercase"|"underscore_to_hyphen"|"strip_trailing_qmark"|
-    //   "strip_session_id"|"param_whitelist", value: true/array}]} → kaf_redirect_rules option'a merge
+    // "strip_session_id"|"param_whitelist", value: true/array}]} → kaf_redirect_rules option'a merge
     private function apply_url_redirects($rows) {
         $applied = 0;
         $existing_raw = get_option('kaf_redirect_rules', '');
@@ -1061,7 +1114,7 @@ class KAF_SEO_Repair_Apply {
         if (!isset($rules['query_cleanup']) || !is_array($rules['query_cleanup'])) $rules['query_cleanup'] = array();
         if (!isset($rules['custom']) || !is_array($rules['custom'])) $rules['custom'] = array();
         foreach ($rows as $row) {
-            // 404 → 301 custom redirect (backend redirect-resolver). from/to path; from'a göre
+            // 404 → 301 custom redirect. from/to path; from'a göre
             // dedupe (idempotent re-apply). Type-toggle satırlarından ayrı ele alınır.
             if (!empty($row['from']) && !empty($row['to'])) {
                 $from = '/' . ltrim(sanitize_text_field($row['from']), '/');
@@ -1096,7 +1149,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
 
-    // FAZ 2.9 — business_info: LocalBusiness schema post_meta (wp_head JSON-LD render)
+    // business_info: LocalBusiness schema post_meta (wp_head JSON-LD render)
     // Body: {business_info: [{url, name, address, email, phone}]}
     private function apply_business_info($rows) {
         $applied = 0; $skipped = 0;
@@ -1118,7 +1171,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
-    // FAZ 2.9 — post_slug: META.URL_TOO_LONG fix (slug/post_name rewrite)
+    // post_slug: META.URL_TOO_LONG fix (slug/post_name rewrite)
     // Body: {post_slug: [{url, slug}]}
     private function apply_post_slug($rows) {
         $applied = 0; $skipped = 0; $errors = array();
@@ -1138,7 +1191,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
-    // FAZ 2.8 — hreflang_self: self-alternate link per URL (wp_head inject)
+    // hreflang_self: self-alternate link per URL (wp_head inject)
     private function apply_hreflang_self($rows) {
         $applied = 0; $skipped = 0;
         foreach ($rows as $row) {
@@ -1166,7 +1219,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
-    // FAZ 2.8 — image alt by src (the_content filter ile img[src="..."] alt inject)
+    // image alt by src (the_content filter ile img[src="..."] alt inject)
     private function apply_image_alt_by_src($rows) {
         $applied = 0; $skipped = 0;
         foreach ($rows as $row) {
@@ -1184,7 +1237,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
-    // FAZ 2.8 — image loading by src (the_content filter ile img[src="..."] loading inject)
+    // image loading by src (the_content filter ile img[src="..."] loading inject)
     private function apply_image_loading_by_src($rows) {
         $applied = 0; $skipped = 0;
         foreach ($rows as $row) {
@@ -1202,7 +1255,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
-    // FAZ 2.8 — meta_injects (charset/viewport/author) post_meta
+    // meta_injects (charset/viewport/author) post_meta
     private function apply_meta_injects($rows) {
         $applied = 0; $skipped = 0;
         foreach ($rows as $row) {
@@ -1218,7 +1271,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
-    // FAZ 2.8 — lang_code per-URL override (site-level wp_options daha güçlü; post-level ignored unless requested)
+    // lang_code per-URL override (site-level wp_options daha güçlü; post-level ignored unless requested)
     private function apply_lang_code($rows) {
         $applied = 0;
         foreach ($rows as $row) {
@@ -1230,7 +1283,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
 
-    // FAZ 2.8 — image_loading policy (site-level, URL agnostic)
+    // image_loading policy (site-level, URL agnostic)
     private function apply_image_loading($rows) {
         // Son row'un value'su (lazy/eager) option'a yazılır — site-level policy
         $applied = 0;
@@ -1242,7 +1295,7 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
 
-    // FAZ 2.8 — img[loading] attribute filter (site-level policy)
+    // img[loading] attribute filter (site-level policy)
     public function apply_image_loading_policy($attrs, $attachment, $size) {
         $policy = get_option('kaf_image_loading_policy', '');
         if (empty($policy)) return $attrs;
@@ -1295,7 +1348,7 @@ class KAF_SEO_Repair_Apply {
     // ===== wp_head renderer =====
 
     public function render_seo_head() {
-        // FAZ 2.3 guard: crawler bypass aktifse mutation'ları enjekte etme
+        // guard: crawler bypass aktifse mutation'ları enjekte etme
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) {
             return;
         }
@@ -1321,8 +1374,8 @@ class KAF_SEO_Repair_Apply {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
         }
 
-        // FAZ 2.6 not: meta robots artık tek kaynaktan yönetilir — `wp_robots`
-        // filter (KAF_Indexation_Control, §8.5). Post-level override apply-batch
+        // not: meta robots artık tek kaynaktan yönetilir — `wp_robots`
+        // filter (KAF_Indexation_Control). Post-level override apply-batch
         // ile post_meta'ya yazılır ama HTML render'ı `wp_robots` filter'ına FAZ
         // 2.7'de entegre edilir (indexation_control içinde per-URL directive'le
         // birleştirilecek). Şimdilik post_meta sadece audit/SeoMutation kaydı için.
@@ -1332,7 +1385,7 @@ class KAF_SEO_Repair_Apply {
             echo '<script type="application/ld+json">' . $schema . '</script>' . "\n";
         }
 
-        // FAZ 2.8 — meta_injects (charset/viewport/author) render
+        // meta_injects (charset/viewport/author) render
         $viewport = get_post_meta($post_id, '_kaf_meta_viewport', true);
         if (!empty($viewport)) {
             echo '<meta name="viewport" content="' . esc_attr($viewport) . '" />' . "\n";
@@ -1347,7 +1400,7 @@ class KAF_SEO_Repair_Apply {
             echo '<!-- kaf-charset-override: ' . esc_attr($charset) . ' -->' . "\n";
         }
 
-        // FAZ 2.8 — self-hreflang links (per-URL reciprocal; hreflang-map endpoint'ten bağımsız)
+        // self-hreflang links (per-URL reciprocal; hreflang-map endpoint'ten bağımsız)
         $hreflang_self = get_post_meta($post_id, '_kaf_hreflang_self', true);
         if (is_array($hreflang_self) && !empty($hreflang_self)) {
             foreach ($hreflang_self as $entry) {
@@ -1357,7 +1410,7 @@ class KAF_SEO_Repair_Apply {
             }
         }
 
-        // FAZ 2.9 — LocalBusiness / Organization schema (EEAT.BUSINESS_ADDRESS/CONTACT_*)
+        // LocalBusiness / Organization schema (EEAT.BUSINESS_ADDRESS/CONTACT_*)
         $business = get_post_meta($post_id, '_kaf_business_info', true);
         if (is_array($business) && !empty($business)) {
             $schema = array('@context' => 'https://schema.org', '@type' => 'Organization');
@@ -1376,10 +1429,10 @@ class KAF_SEO_Repair_Apply {
         }
     }
 
-    // FAZ 2.8 — Headings render layer. the_content filter priority 9 (KSES/autop öncesi).
+    // Headings render layer. the_content filter priority 9 (KSES/autop öncesi).
     // _kaf_headings_override post_meta JSON:
-    //   { h1: "New H1", h2: "New H2",
-    //     remove_h1: true, change_h1_to_h2: "old text" }
+    // { h1: "New H1", h2: "New H2",
+    // remove_h1: true, change_h1_to_h2: "old text" }
     public function apply_headings_override($content) {
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) {
             return $content;
@@ -1433,7 +1486,7 @@ class KAF_SEO_Repair_Apply {
                 }
             }
         }
-        // 2b) FAZ 2.8 — remove_h1_by_text: H1_MULTIPLE (matchText-based surgical removal)
+        // 2b) — remove_h1_by_text: H1_MULTIPLE (matchText-based surgical removal)
         if (!empty($ovr['remove_h1_by_text'])) {
             $targets = is_array($ovr['remove_h1_by_text']) ? $ovr['remove_h1_by_text'] : array($ovr['remove_h1_by_text']);
             $nodes = $dom->getElementsByTagName('h1');
@@ -1447,7 +1500,7 @@ class KAF_SEO_Repair_Apply {
                 if ($n && $n->parentNode) $n->parentNode->removeChild($n);
             }
         }
-        // 2c) FAZ 2.8 — remove_empty (hN:empty rule-engine output)
+        // 2c) — remove_empty (hN:empty rule-engine output)
         if (!empty($ovr['remove_empty'])) {
             foreach (array('h1','h2','h3','h4','h5','h6') as $lvl) {
                 $nodes = $dom->getElementsByTagName($lvl);

@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Uzaktan İçerik Yönetimi
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §5
  *
  * Post/page list + status update + bulk delete.
  * WP Core API: WP_Query, wp_update_post, wp_delete_post, wp_trash_post.

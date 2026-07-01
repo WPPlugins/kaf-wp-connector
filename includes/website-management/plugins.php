@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Plugin Yönetimi
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §2
  *
  * Liste / aktif-pasif / kur / sil / güncelle / auto-update toggle / sürüm-kilitle / terk-edilmiş tarama.
  * WP Core API: get_plugins, activate_plugin, deactivate_plugins, delete_plugins, Plugin_Upgrader.
@@ -206,20 +205,20 @@ class KAF_Manage_Plugins {
 
     /**
      * Deterministik wp.org sürüm zip'ini doğrudan indirip eklentinin üzerine yazar.
-     * Update-check transient'ine / wp.org propagasyonuna HİÇ bakmaz: WP_Upgrader::run()
+     * Update-check transient'ine / wp.org propagasyonuna HİÇ bakmaz: WP_Upgrader::run
      * clear_destination ile eski eklenti klasörünü silip yeni dosyaları kurar. Fleet'in
      * "release anında güncelle" gereksinimini sürümden bağımsız karşılar.
      *
-     * Neden upgrade() değil? Plugin_Upgrader->upgrade() update_plugins transient'ine
+     * Neden upgradedeğil? Plugin_Upgrader->upgradeupdate_plugins transient'ine
      * bağımlıdır; WP "bu eklenti için güncelleme yok" derse indirmeden "latest version"
      * 500'ü atar (wp.org info ⇄ update-check propagasyon lag'i + WP 7.0'da enjekte edilen
-     * transient kaydının upgrade() okumadan silinmesi). run() o guard'ı tümden by-pass eder.
+     * transient kaydının upgradeokumadan silinmesi). runo guard'ı tümden by-pass eder.
      *
      * Güvenlik/sağlamlık:
-     *  - $version katı semver regex ile doğrulanır (URL'e gömülen tek değişken segment).
-     *  - Paket host'u + slug sabit (downloads.wordpress.org + eklentinin kendi dizini).
-     *  - Kurulu sürüm hedeften büyük/eşitse no-op (downgrade yok), 200 idempotent döner.
-     *  - clear_destination yalnızca eklentinin KENDİ klasörünü hedefler (zip kökü = slug dizini).
+     * $version katı semver regex ile doğrulanır (URL'e gömülen tek değişken segment).
+     * Paket host'u + slug sabit (downloads.wordpress.org + eklentinin kendi dizini).
+     * Kurulu sürüm hedeften büyük/eşitse no-op (downgrade yok), 200 idempotent döner.
+     * clear_destination yalnızca eklentinin KENDİ klasörünü hedefler (zip kökü = slug dizini).
      */
     private function install_specific_version($plugin_file, $version) {
         if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $version)) {

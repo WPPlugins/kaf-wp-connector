@@ -1,8 +1,8 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Stub Helper
- * Faz B/C/D dosyaları gerçek implementasyon gelene kadar bu helper'ı çağırarak
- * 501 NOT_IMPLEMENTED_IN_THIS_VERSION döner. Plugin v1.5.0+ ile gerçek dolar.
+ * Henüz aktif olmayan uçlar bu helper'ı çağırarak
+ * 501 NOT_IMPLEMENTED_IN_THIS_VERSION döner.
  */
 
 if (!defined('ABSPATH')) {

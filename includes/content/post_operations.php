@@ -122,7 +122,7 @@ class KAF_Post_Operations {
 	        $post_data['post_status'] = $params['status'];
 	        error_log("KAF_Post_Operations: Post ID " . $post_id . " için yeni durum ayarlandı: " . $params['status']);
 	    }
-	    // FAZ 2.9 — META.URL_TOO_LONG: slug (post_name) güncelleme desteği
+	    // META.URL_TOO_LONG: slug (post_name) güncelleme desteği
 	    if (isset($params['slug']) && !empty($params['slug'])) {
 	        $clean_slug = sanitize_title($params['slug']);
 	        if (!empty($clean_slug)) {

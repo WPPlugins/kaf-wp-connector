@@ -2,8 +2,8 @@
 // wp-plugins/kaf-wp-connector/includes/history.php
 // KAF Connector — Düzeltme Geçmişi alt-menü sayfası.
 // İki görünüm:
-//   - URL bazlı (varsayılan): her URL bir satır, uygulanan kategoriler + son düzenleme
-//   - Kategori bazlı: kategori seç → o kategorinin uygulandığı URL listesi
+// URL bazlı (varsayılan): her URL bir satır, uygulanan kategoriler + son düzenleme
+// Kategori bazlı: kategori seç → o kategorinin uygulandığı URL listesi
 // Veri kaynağı: `kaf_mutation_history` (autoload=false, KAF_SEO_Repair_Apply::record_history yazıyor).
 
 if (!defined('ABSPATH')) {
@@ -41,7 +41,7 @@ class KAF_History {
     );
 
     // Kategori başına "manuel olsaydı kaç dakika harcardın" tahmini.
-    // backend/services/seo-repair/time-estimates.js'deki code-bazlı tahminlerin kategori
+    // KAF panelindeki code-bazlı tahminlerin kategori
     // ortalamasıyla hizalı. Backend `_meta.totalMinutesSaved` gönderirse onu kullanırız;
     // göndermezse bu mapping ile lokal hesap yapılır.
     public static $category_minutes = array(
@@ -125,8 +125,8 @@ class KAF_History {
     }
 
     // History option'undan iki yönlü aggregate üretir:
-    //   by_url[url]      = { post_id, title, post_type, categories: {cat:lastAt}, total_changes, last_at, batch_count }
-    //   by_category[cat] = { url => lastAt }
+    // by_url[url]      = { post_id, title, post_type, categories: {cat:lastAt}, total_changes, last_at, batch_count }
+    // by_category[cat] = { url => lastAt }
     const CACHE_KEY = 'kaf_history_aggregate';
     const CACHE_TTL = 60; // sn
 

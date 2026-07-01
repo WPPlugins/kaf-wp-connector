@@ -1,18 +1,18 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/indexation_control.php
-// FAZ 2.6 — §8.5 Indexation Control.
+// Indexation Control.
 // 5 kod: CRAWL.FILTER/PAGINATION/SEARCH/TAG_PAGES_INDEXABLE + CRAWL_PRIORITY.LOW_VALUE_INDEXED
 //
 // Policy storage: wp_options.kaf_indexation_rules (JSON string).
 // Structure:
-//   {
-//     "rules": [
-//       { "pattern": "/tag/*",    "directive": "noindex,follow" },
-//       { "pattern": "/search",   "directive": "noindex,nofollow" },
-//       { "pattern": "?filter=*", "directive": "noindex,follow" },
-//       { "url":     "https://example.com/low-value", "directive": "noindex" }
-//     ]
-//   }
+// {
+// "rules": [
+// { "pattern": "/tag/*",    "directive": "noindex,follow" },
+// { "pattern": "/search",   "directive": "noindex,nofollow" },
+// { "pattern": "?filter=*", "directive": "noindex,follow" },
+// { "url":     "https://example.com/low-value", "directive": "noindex" }
+// ]
+// }
 //
 // Guard: homepage + ön-tanımlı allowlist asla noindex.
 // Filter: wp_robots (WP 5.7+). Ekleme / üzerine yazma; mevcut directive'i korumak için

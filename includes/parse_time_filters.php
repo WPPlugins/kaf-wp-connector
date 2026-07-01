@@ -1,20 +1,20 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/parse_time_filters.php
-// FAZ 2.6 — §8.3 Parse-time HTML filter'ları.
+// Parse-time HTML filter'ları.
 // Pixel mimarisiyle çözülemeyen 3 kod (high severity):
-//   - JS.ASYNC_DEFER_MISSING     → script_loader_tag filter: defer inject
-//   - PERFORMANCE.RENDER_BLOCKING_CSS → style_loader_tag filter: rel=preload swap
-//   - TECHNICAL.MIXED_CONTENT    → the_content filter: http:// → https:// swap
+// JS.ASYNC_DEFER_MISSING     → script_loader_tag filter: defer inject
+// PERFORMANCE.RENDER_BLOCKING_CSS → style_loader_tag filter: rel=preload swap
+// TECHNICAL.MIXED_CONTENT    → the_content filter: http:// → https:// swap
 //
 // Policy storage: wp_options.kaf_parse_time_config (JSON string).
 // Structure:
-//   {
-//     "defer_scripts": true,          // §8.3 async/defer
-//     "defer_exclude": ["jquery-core"], // handle whitelist (tema kritik script'leri)
-//     "preload_non_critical_css": true, // §8.3 render-blocking CSS
-//     "critical_css_handles": ["theme-main"], // inline kalır
-//     "mixed_content_swap": true      // §8.3 mixed content
-//   }
+// {
+// "defer_scripts": true,          // async/defer
+// "defer_exclude": ["jquery-core"], // handle whitelist (tema kritik script'leri)
+// "preload_non_critical_css": true, // render-blocking CSS
+// "critical_css_handles": ["theme-main"], // inline kalır
+// "mixed_content_swap": true      // mixed content
+// }
 //
 // Crawler bypass: her filter'ın ilk satırında is_crawler_request() guard'ı.
 
@@ -44,7 +44,7 @@ class KAF_Parse_Time_Filters {
         return isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request();
     }
 
-    // --- §8.3 script defer ---
+    // --- script defer ---
     public function filter_script_tag($tag, $handle, $src) {
         if ($this->bypass_active()) return $tag;
         if (is_admin()) return $tag;
@@ -57,7 +57,7 @@ class KAF_Parse_Time_Filters {
         return str_replace('<script ', '<script defer ', $tag);
     }
 
-    // --- §8.3 render-blocking CSS ---
+    // --- render-blocking CSS ---
     public function filter_style_tag($tag, $handle, $href, $media) {
         if ($this->bypass_active()) return $tag;
         if (is_admin()) return $tag;
@@ -79,7 +79,7 @@ class KAF_Parse_Time_Filters {
         return $swapped . $noscript;
     }
 
-    // --- §8.3 mixed content ---
+    // --- mixed content ---
     public function filter_mixed_content($content) {
         if ($this->bypass_active()) return $content;
         $cfg = $this->config();

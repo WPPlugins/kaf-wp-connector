@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Yedekleme (UpdraftPlus)
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §5
  *
  * UpdraftPlus eklentisini KAF panelden tetikleme + yedek geçmişi okuma.
  *
@@ -11,9 +10,9 @@
  * "Önce UpdraftPlus eklentisini /manage/plugins/install ile kur" yönlendirmesi gösterilir.
  *
  * Tetikleme: UpdraftPlus'ın kendi backup-now mekanizması (admin AJAX endpoint) yerine
- * doğrudan global $updraftplus->boot_backup() çağrılır. Bu UpdraftPlus 1.16+'da stabil.
+ * doğrudan global $updraftplus->boot_backupçağrılır. Bu UpdraftPlus 1.16+'da stabil.
  *
- * Status: UpdraftPlus_Backup_History::get_history() varsa o; yoksa option fallback.
+ * Status: UpdraftPlus_Backup_History::get_historyvarsa o; yoksa option fallback.
  */
 
 if (!defined('ABSPATH')) {

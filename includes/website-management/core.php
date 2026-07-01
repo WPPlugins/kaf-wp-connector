@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: WP Çekirdek
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §3
  *
  * Core info / core update / translation update / DB upgrade.
  * WP Core API: get_bloginfo, Core_Upgrader, Language_Pack_Upgrader, wp_upgrade.

@@ -1,13 +1,13 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/link_rel_policy.php
-// FAZ 2.6 — §8.6 Link rel Yönetimi.
+// Link rel Yönetimi.
 // 2 kod: LINKS.EXTERNAL_DOFOLLOW_TOO_MANY + LINKS.INTERNAL_NOFOLLOW
 //
 // Policy: wp_options.kaf_link_rel_policy (JSON).
-//   {
-//     "external": { "default_rel": "nofollow noopener", "whitelist_domains": ["partner.com"] },
-//     "internal": { "strip_nofollow": true }
-//   }
+// {
+// "external": { "default_rel": "nofollow noopener", "whitelist_domains": ["partner.com"] },
+// "internal": { "strip_nofollow": true }
+// }
 //
 // Runtime injection via the_content — DB'ye yazmaz, revert tek tık.
 // <a data-kaf-skip="rel"> manuel override.

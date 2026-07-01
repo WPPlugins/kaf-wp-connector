@@ -1,13 +1,13 @@
 <?php
 // wp-plugins/kaf-wp-connector/includes/redirect_rules.php
-// FAZ 2.6 — §8.9 URL Redirect Kuralları.
+// URL Redirect Kuralları.
 // 1 kod: LINKS.TRAILING_SLASH_INCONSISTENCY (site tercihi: "with_slash" | "without_slash")
 //
 // Policy: wp_options.kaf_redirect_rules (JSON).
-//   {
-//     "trailing_slash": "with" | "without" | null,
-//     "custom": [{"from":"/old","to":"/new","status":301}]
-//   }
+// {
+// "trailing_slash": "with" | "without" | null,
+// "custom": [{"from":"/old","to":"/new","status":301}]
+// }
 
 if (!defined('ABSPATH')) {
     exit;
@@ -20,7 +20,7 @@ class KAF_Redirect_Rules {
     public function __construct($main) {
         $this->main = $main;
         add_action('template_redirect', array($this, 'maybe_redirect'), 1);
-        // FAZ 2.9 — underscore internal link rewrite (LINKS.UNDERSCORE_IN_URL)
+        // underscore internal link rewrite (LINKS.UNDERSCORE_IN_URL)
         add_filter('the_content', array($this, 'rewrite_underscore_hrefs'), 11);
     }
 
@@ -47,7 +47,7 @@ class KAF_Redirect_Rules {
         $query = isset($parts['query']) ? $parts['query'] : '';
 
         // Custom redirects — trailing-slash duyarsız eşleşme (WooCommerce path'leri sondaki
-        // '/' ile gelir; redirect-resolver from'u slash'sız üretebilir → her iki form da eşleşsin).
+        // '/' ile gelir; KAF panel from'u slash'sız üretebilir → her iki form da eşleşsin).
         // Self-redirect (hedef = mevcut path) loop guard ile atlanır.
         if (!empty($rules['custom']) && is_array($rules['custom'])) {
             $path_norm = rtrim($path, '/');
@@ -61,7 +61,7 @@ class KAF_Redirect_Rules {
             }
         }
 
-        // FAZ 2.9 — C-class URL normalization rules (7 kod):
+        // C-class URL normalization rules (7 kod):
         // URL.UPPERCASE, URL.TRAILING_QUESTION_MARK, URL.SESSION_ID,
         // URL.DUPLICATE_PARAMETERS, URL.TOO_MANY_PARAMETERS, LINKS.UNDERSCORE_IN_URL
         $new_path = $path;
@@ -134,7 +134,7 @@ class KAF_Redirect_Rules {
         }
     }
 
-    // FAZ 2.9 — the_content filter: underscore_to_hyphen aktifse post body'deki
+    // the_content filter: underscore_to_hyphen aktifse post body'deki
     // internal anchor href'lerinde `_` → `-` rewrite (LINKS.UNDERSCORE_IN_URL).
     public function rewrite_underscore_hrefs($content) {
         if ($this->bypass_active()) return $content;

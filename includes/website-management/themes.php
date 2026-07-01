@@ -1,7 +1,6 @@
 <?php
 /**
  * KAF WP Connector — Website Management: Tema Yönetimi
- * Roadmap: MD-Files/kaf-wp-connector-v2.md §2
  *
  * Liste / aktif et / kur / sil / güncelle.
  * WP Core API: wp_get_themes, switch_theme, delete_theme, Theme_Upgrader.

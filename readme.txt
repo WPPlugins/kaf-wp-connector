@@ -1,10 +1,10 @@
-=== KAF WordPress Connector ===
+=== KAF AI – SEO Automation ===
 Contributors: simurdigital
 Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.12
+Stable tag: 1.4.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.13 =
+* **Fixed:** Prevents duplicate posts when matching content already exists.
 
 = 1.4.12 =
 * Improvements and fixes to the KAF Panel WordPress management login.
