@@ -1,10 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/history.php
-// KAF Connector — Düzeltme Geçmişi alt-menü sayfası.
-// İki görünüm:
-// URL bazlı (varsayılan): her URL bir satır, uygulanan kategoriler + son düzenleme
-// Kategori bazlı: kategori seç → o kategorinin uygulandığı URL listesi
-// Veri kaynağı: `kaf_mutation_history` (autoload=false, KAF_SEO_Repair_Apply::record_history yazıyor).
 
 if (!defined('ABSPATH')) {
     exit;
@@ -13,7 +7,6 @@ if (!defined('ABSPATH')) {
 class KAF_History {
     private $main;
 
-    // Kategori → Türkçe etiket. apply-batch'in kategori isimleriyle birebir eşleşir.
     public static $category_labels = array(
         'titles'               => 'Title',
         'descriptions'         => 'Meta Description',
@@ -40,10 +33,6 @@ class KAF_History {
         'custom_css'           => 'Özel CSS',
     );
 
-    // Kategori başına "manuel olsaydı kaç dakika harcardın" tahmini.
-    // KAF panelindeki code-bazlı tahminlerin kategori
-    // ortalamasıyla hizalı. Backend `_meta.totalMinutesSaved` gönderirse onu kullanırız;
-    // göndermezse bu mapping ile lokal hesap yapılır.
     public static $category_minutes = array(
         'titles'               => 18,
         'descriptions'         => 14,
@@ -74,7 +63,6 @@ class KAF_History {
         return isset(self::$category_minutes[$cat]) ? (int) self::$category_minutes[$cat] : 10;
     }
 
-    // KAF Panel'deki LiveFixCoverageCard ile aynı format: "5 saat 12 dk" / "2 gün 4 saat" / "32 dakika".
     public static function format_duration($mins) {
         $mins = (int) $mins;
         if ($mins < 1) return '0 dakika';
@@ -95,8 +83,7 @@ class KAF_History {
     }
 
     public function add_submenu() {
-        // Bağlantı yoksa alt menü görünmesin — bağlanmamış sitede içerik boş zaten,
-        // user-facing menüde dolaşmak kafa karıştırıcı (admin.php ana sayfaya bağlanma akışı).
+
         if (empty(get_option('kaf_connection_code'))) return;
         add_submenu_page(
             'kaf-connector',
@@ -124,18 +111,15 @@ class KAF_History {
         return date_i18n('d M Y', $ts);
     }
 
-    // History option'undan iki yönlü aggregate üretir:
-    // by_url[url]      = { post_id, title, post_type, categories: {cat:lastAt}, total_changes, last_at, batch_count }
-    // by_category[cat] = { url => lastAt }
     const CACHE_KEY = 'kaf_history_aggregate';
-    const CACHE_TTL = 60; // sn
+    const CACHE_TTL = 60;
 
     public static function invalidate_cache() {
         delete_transient(self::CACHE_KEY);
     }
 
     public static function aggregate() {
-        // 60sn cache — record_history her batch sonunda invalidate eder
+
         $cached = get_transient(self::CACHE_KEY);
         if (is_array($cached) && isset($cached['by_url'])) return $cached;
 
@@ -209,8 +193,6 @@ class KAF_History {
         }
         unset($urls);
 
-        // Backend `_meta.totalMinutesSaved` gönderdiyse onu otoriter kabul et — daha doğru
-        // (gerçek issue code'larına göre hesaplanmış); göndermediyse lokal kategori bazlı tahmin.
         $authoritative_minutes = null;
         $repair_state_raw = get_option('kaf_repair_state', '');
         if (!empty($repair_state_raw)) {
@@ -249,7 +231,6 @@ class KAF_History {
         $view = isset($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : 'url';
         if (!in_array($view, array('url', 'category', 'url-detail'), true)) $view = 'url';
 
-        // url-detail erken çıkış — kendi sayfası, head + tabs gösterilmez
         if ($view === 'url-detail') {
             $post_id = isset($_GET['post']) ? (int) $_GET['post'] : 0;
             $this->render_url_detail_page($post_id);
@@ -312,12 +293,11 @@ class KAF_History {
     }
 
     private function render_url_view($by_url) {
-        // Filtre query param'ları
+
         $q          = isset($_GET['q']) ? sanitize_text_field(wp_unslash($_GET['q'])) : '';
         $cat_filter = isset($_GET['cat']) ? sanitize_text_field(wp_unslash($_GET['cat'])) : '';
         $base       = admin_url('admin.php?page=kaf-connector-history&view=url');
 
-        // Filtre uygula
         $filtered = array();
         $q_lower = mb_strtolower($q);
         foreach ($by_url as $url => $row) {
@@ -329,7 +309,6 @@ class KAF_History {
             $filtered[$url] = $row;
         }
 
-        // Kategori dropdown — yalnız mevcut kategorilere göre
         $available_cats = array();
         foreach ($by_url as $row) {
             foreach (array_keys($row['categories']) as $c) $available_cats[$c] = true;
@@ -397,7 +376,7 @@ class KAF_History {
                     <?php foreach ($by_url as $url => $row):
                         $title = !empty($row['title']) ? $row['title'] : '(başlıksız)';
                         $cats  = $row['categories'];
-                        // Son uygulanma → en üstte
+
                         uasort($cats, function ($a, $b) { return strcmp($b, $a); });
                     ?>
                         <tr>
@@ -511,18 +490,14 @@ class KAF_History {
         <?php
     }
 
-    /* ============================================================
-       URL DETAIL — bir post için tüm mutation'ların kronolojik before/after diff'i
-       ============================================================ */
     private function render_url_detail_page($post_id) {
         $back_url = admin_url('admin.php?page=kaf-connector-history');
 
-        // Tüm history'yi tara, $post_id ile ilgili batch'leri topla
         $raw  = get_option('kaf_mutation_history', '');
         $hist = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();
         if (!is_array($hist)) $hist = array();
 
-        $events = array(); // chronological — her bir mutation entry
+        $events = array();
         $page_meta = null;
 
         foreach ($hist as $batch) {
@@ -565,7 +540,6 @@ class KAF_History {
             }
         }
 
-        // En yeni → en eski sırasında zaten gelir (history prepend ile yazılıyor)
         ?>
         <div class="wrap kaf-wrap">
             <div class="kaf-history-head">
@@ -584,7 +558,7 @@ class KAF_History {
                             <strong><?php echo count($events); ?></strong> düzeltme kaydı
                         </p>
                     <?php else: ?>
-                        <h1>Sayfa #<?php echo (int) $post_id; ?></h1>
+                        <h1>Sayfa ?></h1>
                         <p class="kaf-history-sub">Bu sayfa için kayıt bulunamadı.</p>
                     <?php endif; ?>
                 </div>
@@ -655,7 +629,6 @@ class KAF_History {
         <?php
     }
 
-    // before/after değerleri kategoriye göre formatlayıp side-by-side render eder.
     private function render_diff($category, $before, $after) {
         $is_json = in_array($category, array('headings', 'schemas'), true);
         $is_long = in_array($category, array('content_body'), true);

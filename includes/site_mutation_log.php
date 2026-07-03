@@ -1,11 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/site_mutation_log.php
-// KAF Connector — Site-level Mutation Log.
-// `kaf_*` option'larındaki değişiklikleri (redirect_rules, security_headers, custom_css,
-// hreflang_map, indexation_rules, link_rel_policy, parse_time_config, image_attrs,
-// image_loading_policy, lang_code, robots_txt_content, sitemap_urls, removals) before/after
-// olarak yakalar ve `kaf_site_mutation_log` option'a yazar. Kural Değişiklikleri alt-menüsü
-// bu log'u render eder.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -14,7 +7,6 @@ if (!defined('ABSPATH')) {
 class KAF_Site_Mutation_Log {
     private $main;
 
-    // İzlenen option key'leri ve insan-okur etiketleri
     public static $watched_options = array(
         'kaf_redirect_rules'      => array('label' => 'Redirect Kuralları', 'icon' => 'randomize'),
         'kaf_security_headers'    => array('label' => 'Güvenlik Header\'ları', 'icon' => 'lock'),
@@ -34,7 +26,7 @@ class KAF_Site_Mutation_Log {
     public function __construct($main) {
         $this->main = $main;
         add_action('admin_menu', array($this, 'add_submenu'), 13);
-        // Her izlenen key için update + add hook'u
+
         foreach (array_keys(self::$watched_options) as $key) {
             add_action("update_option_{$key}", array($this, 'on_update'), 10, 3);
             add_action("add_option_{$key}",    array($this, 'on_add'),    10, 2);
@@ -62,7 +54,7 @@ class KAF_Site_Mutation_Log {
     }
 
     private function record($option, $before, $after) {
-        // Aynı değer ise atla (WP bazen $before === $after ile çağırır)
+
         $before_str = self::stringify($before);
         $after_str  = self::stringify($after);
         if ($before_str === $after_str) return;
@@ -83,7 +75,7 @@ class KAF_Site_Mutation_Log {
     public static function stringify($v) {
         if ($v === null || $v === false) return '';
         if (is_string($v)) {
-            // JSON ise pretty-print
+
             $decoded = json_decode($v, true);
             if (is_array($decoded)) {
                 return wp_json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -116,7 +108,6 @@ class KAF_Site_Mutation_Log {
         $log = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();
         if (!is_array($log)) $log = array();
 
-        // Filtre
         $opt_filter = isset($_GET['opt']) ? sanitize_text_field(wp_unslash($_GET['opt'])) : '';
         if (!empty($opt_filter)) {
             $log = array_values(array_filter($log, function ($e) use ($opt_filter) {
@@ -124,7 +115,6 @@ class KAF_Site_Mutation_Log {
             }));
         }
 
-        // Group by option for sidebar
         $by_option = array();
         $log_full_raw = get_option('kaf_site_mutation_log', '');
         $log_full = !empty($log_full_raw) ? (json_decode($log_full_raw, true) ?: array()) : array();

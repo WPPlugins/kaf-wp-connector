@@ -1,13 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Uzaktan İçerik Yönetimi
- *
- * Post/page list + status update + bulk delete.
- * WP Core API: WP_Query, wp_update_post, wp_delete_post, wp_trash_post.
- *
- * Not: Bu sınıf KAF v1 content publish (KAF_Content) ile farklı — burası MAINTENANCE
- * (mevcut içeriği yönet); orada SEO Repair publish akışı (yeni içerik oluştur).
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -16,22 +7,19 @@ if (!defined('ABSPATH')) {
 class KAF_Manage_Content {
     private $main;
 
-    /** Tek istekte max post sayısı (RAM koruma). */
     const MAX_PER_PAGE = 100;
-    /** Bulk delete tek seferde max ID sayısı. */
+
     const MAX_BULK_DELETE = 100;
 
     public function __construct($main) {
         $this->main = $main;
     }
 
-    /** ── Endpoints ─────────────────────────────────────────────────── */
-
     public function list_posts(WP_REST_Request $request) {
         $page    = max(1, intval($request->get_param('page') ?: 1));
         $perPage = min(self::MAX_PER_PAGE, max(10, intval($request->get_param('per_page') ?: 20)));
-        $status  = $request->get_param('status'); // 'publish' | 'draft' | 'trash' | 'pending' | 'any'
-        $type    = $request->get_param('type') ?: 'post'; // post | page | any | custom slug
+        $status  = $request->get_param('status');
+        $type    = $request->get_param('type') ?: 'post';
         $search  = trim((string)($request->get_param('search') ?: ''));
         $author  = intval($request->get_param('author') ?: 0);
         $category = intval($request->get_param('category_id') ?: 0);
@@ -59,7 +47,6 @@ class KAF_Manage_Content {
             $items[] = $this->post_to_array($p);
         }
 
-        // Status counts (tüm tip için tek sorgu)
         $count_args = array('post_type' => $type === 'any' ? 'any' : sanitize_text_field($type));
         $counts = (array) wp_count_posts($count_args['post_type'] === 'any' ? 'post' : $count_args['post_type']);
 
@@ -100,8 +87,6 @@ class KAF_Manage_Content {
             return new WP_REST_Response(array('error' => 'invalid_status', 'allowed' => $allowed), 400);
         }
 
-        // 'trash' özel — WP'nin trash flow'unu kullanmak gerekir (post_status='trash' direkt set ETMEK
-        // _wp_trash_meta_status / _trash_meta_time backup'larını oluşturmaz → restore broken olur).
         if ($new_status === 'trash') {
             $res = wp_trash_post($id);
             if (!$res) return new WP_REST_Response(array('error' => 'trash_failed'), 500);
@@ -112,11 +97,9 @@ class KAF_Manage_Content {
             ), 200);
         }
 
-        // Trash'tan publish/draft'a geri alıyorsak untrash yap
         if ($post->post_status === 'trash') {
             wp_untrash_post($id);
-            // wp_untrash_post post_status'u yedeklenen durum'a (genelde 'draft') alır;
-            // sonra istenen status'a güncelle (idempotent).
+
         }
 
         $res = wp_update_post(array(
@@ -137,7 +120,7 @@ class KAF_Manage_Content {
     public function bulk_delete_posts(WP_REST_Request $request) {
         $body = $request->get_json_params() ?: $request->get_params();
         $ids   = $body['ids'] ?? array();
-        $force = !empty($body['force']); // true → permanent, false → trash
+        $force = !empty($body['force']);
         if (!is_array($ids) || empty($ids)) {
             return new WP_REST_Response(array('error' => 'ids_required'), 400);
         }
@@ -169,8 +152,6 @@ class KAF_Manage_Content {
             'mode' => $force ? 'permanent' : 'trash'
         ), 200);
     }
-
-    /** ── Internal ─────────────────────────────────────────────────── */
 
     private function post_to_array($p) {
         $author = $p->post_author ? get_userdata((int) $p->post_author) : null;

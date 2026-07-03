@@ -1,27 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/health.php
-// Health Endpoint.
-// GET /wp-json/kaf/v1/seo-repair/health
-// {
-// "success": true,
-// "plugin_version": "1.2.0",
-// "wordpress_version": "...",
-// "features": {
-// "apply_batch": true,
-// "crawler_bypass_token_configured": true,
-// "parse_time_filters": {"defer_scripts": true, "preload_css": false, "mixed_content_swap": true},
-// "indexation_rules_count": 3,
-// "link_rel_policy_active": true,
-// "hreflang_map_pages": 5,
-// "lang_code": "tr-TR",
-// "image_attrs_active": false,
-// "redirect_rules_active": false
-// },
-// "last_batch": { "batchId": "...", "at": "2026-04-23T22:00:00Z", "categories_applied": 5 }
-// }
-//
-// Son batch bilgisi plugin option'da saklanır (`kaf_last_batch_meta`) —
-// apply-batch her çağrıda günceller (eklemesi).
 
 if (!defined('ABSPATH')) {
     exit;
@@ -36,7 +13,7 @@ class KAF_Health {
     }
 
     public function get_health($request) {
-        // Plugin header'dan dinamik version — 'deki hardcoded 1.0.0 bug'ı düzeltildi
+
         if (!function_exists('get_plugin_data')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
@@ -53,8 +30,6 @@ class KAF_Health {
         $last_batch_raw = get_option($this->last_batch_option, '');
         $last_batch = !empty($last_batch_raw) ? (json_decode($last_batch_raw, true) ?: null) : null;
 
-        // SSoT: panel sync'inden gelen kaf_repair_state. class_exists yanlıştı —
-        // KAF_SEO_Repair_Apply plugin boot'unda her zaman load ediliyor (admin.php fix ile aynı).
         $repair_state_raw = get_option('kaf_repair_state', '');
         $repair_state = !empty($repair_state_raw) ? (json_decode($repair_state_raw, true) ?: null) : null;
 
@@ -73,7 +48,7 @@ class KAF_Health {
                 'indexation_rules_count' => isset($index_cfg['rules']) ? count($index_cfg['rules']) : 0,
                 'link_rel_policy_active' => $link_rel !== null,
                 'hreflang_map_pages' => (function ($m) {
-                    // hem {map:[...]} hem {pages:[...]} şemasını destekle (bug #6)
+
                     if (!is_array($m)) return 0;
                     if (isset($m['map']) && is_array($m['map'])) return count($m['map']);
                     if (isset($m['pages']) && is_array($m['pages'])) return count($m['pages']);
@@ -87,7 +62,6 @@ class KAF_Health {
         ), 200);
     }
 
-    // apply-batch'ten çağrılır — son batch meta'sını kaydet
     public static function record_batch($batchId, $results) {
         $categories_applied = 0;
         $total_errors = 0;

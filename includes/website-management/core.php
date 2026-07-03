@@ -1,10 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: WP Çekirdek
- *
- * Core info / core update / translation update / DB upgrade.
- * WP Core API: get_bloginfo, Core_Upgrader, Language_Pack_Upgrader, wp_upgrade.
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -32,7 +26,7 @@ class KAF_Manage_Core {
         $this->ensure_includes();
 
         $current = get_bloginfo('version');
-        wp_version_check(array(), true); // taze update bilgisi
+        wp_version_check(array(), true);
         $updates = get_core_updates();
         $available = null;
         if (is_array($updates) && !empty($updates)) {
@@ -48,7 +42,6 @@ class KAF_Manage_Core {
             }
         }
 
-        // DB upgrade gerekiyor mu? wp_get_db_schema değişti mi check
         $db_upgrade_needed = false;
         if (function_exists('get_option')) {
             $db_version_option = (int) get_option('db_version');
@@ -56,7 +49,6 @@ class KAF_Manage_Core {
             $db_upgrade_needed = ($db_version_option > 0 && $db_version_current > 0 && $db_version_option < $db_version_current);
         }
 
-        // Çeviri update'leri
         $translation_updates = wp_get_translation_updates();
         $translations_pending = is_array($translation_updates) ? count($translation_updates) : 0;
 

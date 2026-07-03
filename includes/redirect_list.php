@@ -1,9 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/redirect_list.php
-// KAF Connector — "404 Yönlendirmeleri" alt-menüsü.
-// kaf_redirect_rules.custom[] içindeki {from,to,status} 404→301 kurallarının TAM listesini
-// ayrı bir admin sayfasında render eder (ana panele band eklemek yerine — site_mutation_log
-// pattern'i). Veri kaynağı apply_url_redirects -> kaf_redirect_rules.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -42,7 +37,7 @@ class KAF_Redirect_List {
         if (!current_user_can('manage_options')) wp_die('Yetkiniz yok.');
         $back_url = admin_url('admin.php?page=kaf-connector');
         $rules = $this->custom_rules();
-        // Pagination — 442+ redirect tek sayfada basılmasın.
+
         $per_page = 50;
         $total = count($rules);
         $total_pages = (int) max(1, ceil($total / $per_page));

@@ -1,12 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Tema Yönetimi
- *
- * Liste / aktif et / kur / sil / güncelle.
- * WP Core API: wp_get_themes, switch_theme, delete_theme, Theme_Upgrader.
- *
- * Aktif tema silinemez (delete_theme zaten engeller; biz açıkça error döneriz).
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -56,8 +48,6 @@ class KAF_Manage_Themes {
             'package'     => $entry['package'] ?? null,
         );
     }
-
-    /** ── Endpoints ─────────────────────────────────────────────────── */
 
     public function list_themes(WP_REST_Request $request) {
         $this->ensure_includes();

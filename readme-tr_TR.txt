@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.8
+Stable tag: 1.4.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,27 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.14 =
+* **Yeni — Yapay zekâ ve arama motoru botu takibi:** Sitenizi hangi yapay zekâ asistanlarının (ChatGPT, Claude, Perplexity gibi) ve arama motorlarının taradığını, hangi sayfaları ne zaman ziyaret ettiğini görün. Ziyaretler sunucu tarafında sayıldığından, komut dosyası çalıştırmayan tarayıcılar da dahil edilir.
+
+= 1.4.13 =
+* **Hata düzeltmesi:** Eşleşen içerik zaten mevcutken yinelenen yazı oluşturulmasını engeller.
+
+= 1.4.12 =
+* KAF Panel WordPress yönetim girişinde iyileştirmeler ve düzeltmeler.
+
+= 1.4.11 =
+* **Hata düzeltmesi:** "Bu projeyi KAF Panel'de aç" butonu 404 sayfası açabiliyordu; artık doğru proje sayfasına yönlendiriyor.
+* **Plana duyarlı ipuçları:** KAF Panel artık WordPress yöneticisinde, mevcut paketinize göre uyarlanmış, ara sıra görünen ve kapatılabilen öneriler ve teklifler gösteriyor.
+
+= 1.4.10 =
+* **KAF Panel'den daha güvenilir yönetilen güncellemeler:** KAF Panel belirli bir connector sürümü gönderdiğinde, connector artık o sürümü WordPress.org'dan birebir indirip mevcut dosyaların üzerine doğrudan kuruyor; WordPress'in güncelleme önbelleğine güvenmiyor. Bazı sunucularda önceki yöntem "zaten güncel" diyip güncellemeyi atlıyordu; connector artık KAF Panel istediği an güncelleniyor. Standart WordPress otomatik güncellemeleri yedek olarak çalışmaya devam eder.
+
+= 1.4.9 =
+* **Otomatik 404 → 301 yönlendirmeleri:** KAF AI, tarama sırasında bulunan ölü (404) sayfaları tespit edip her birini en yakın eşleşen canlı sayfaya kalıcı olarak yönlendirir; böylece ziyaretçiler ve arama motorları bozuk URL'lere düşmez ve mevcut bağlantı değeri korunur. Yeni bir "404 Yönlendirmeleri" yönetici sayfası tüm aktif kuralları listeler.
+* **Otomatik iç linkleme:** KAF AI, konu olarak ilişkili sayfaları birbirine bağlayan bir "İlgili Sayfalar" bloğu ekler; bu, arama motorlarının site yapınızı anlamasına yardımcı olur ve bağlantı değerini en önemli sayfalarınıza yönlendirir. Yeni bir "İç Bağlantılar" yönetici sayfası bağlantı alan her sayfayı gösterir.
+* **Sayfalandırılmış yönetici listeleri:** Yeni 404 Yönlendirmeleri ve İç Bağlantılar sayfaları uzun listeleri tek sayfada göstermek yerine 50'şer 50'şer sayfalar.
 
 = 1.4.8 =
 * **KAF Panel'den daha hızlı yönetilen güncelleme:** KAF Panel sitenize yeni bir connector sürümü gönderdiğinde, güncelleme artık WordPress.org güncelleme sunucularının sürümü yayması beklenmeden (bu saatlerce, hatta bir güne kadar sürebiliyordu) sürüm çıkar çıkmaz kuruluyor. KAF Panel hedef sürümü birebir iletiyor ve connector o sürümü doğrudan indiriyor. Standart WordPress otomatik güncellemeleri bundan etkilenmez ve yedek mekanizma olarak çalışmaya devam eder.

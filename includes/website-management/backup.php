@@ -1,19 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Yedekleme (UpdraftPlus)
- *
- * UpdraftPlus eklentisini KAF panelden tetikleme + yedek geçmişi okuma.
- *
- * Tasarım kararı: UpdraftPlus en yaygın yedekleme eklentisi (1M+ aktif kurulum). Plugin v1.4.0
- * ile sadece UpdraftPlus desteklenir; BackWPup / Duplicator / WPVivid gelecek minor sürümde
- * eklenir. Eğer UpdraftPlus kurulu/aktif değilse `BACKUP_PLUGIN_NOT_INSTALLED` döner — KAF UI'da
- * "Önce UpdraftPlus eklentisini /manage/plugins/install ile kur" yönlendirmesi gösterilir.
- *
- * Tetikleme: UpdraftPlus'ın kendi backup-now mekanizması (admin AJAX endpoint) yerine
- * doğrudan global $updraftplus->boot_backupçağrılır. Bu UpdraftPlus 1.16+'da stabil.
- *
- * Status: UpdraftPlus_Backup_History::get_historyvarsa o; yoksa option fallback.
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -22,7 +7,6 @@ if (!defined('ABSPATH')) {
 class KAF_Manage_Backup {
     private $main;
 
-    /** Desteklenen backup eklentileri (slug → main file) */
     const SUPPORTED_PLUGINS = array(
         'updraftplus' => 'updraftplus/updraftplus.php',
     );
@@ -31,7 +15,6 @@ class KAF_Manage_Backup {
         $this->main = $main;
     }
 
-    /** UpdraftPlus aktif mi? + ana global'i hazır mı? */
     private function detect_updraftplus() {
         if (!function_exists('is_plugin_active')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -98,14 +81,13 @@ class KAF_Manage_Backup {
         $body = $request->get_json_params() ?: $request->get_params();
         $only_files = !empty($body['only_files']);
         $only_db = !empty($body['only_db']);
-        $cloud = !empty($body['cloud']); // true → upload to remote storage
+        $cloud = !empty($body['cloud']);
 
-        // Default: hem files hem db, cloud sürümüne göre yükleme.
         $do_files = $only_files || (!$only_files && !$only_db);
         $do_db    = $only_db || (!$only_files && !$only_db);
 
         if (!isset($GLOBALS['updraftplus']) || !is_object($GLOBALS['updraftplus'])) {
-            // Force-load UpdraftPlus class — bazı admin-only init flow'lar REST context'de eksik kalır
+
             $loader = WP_PLUGIN_DIR . '/' . self::SUPPORTED_PLUGINS['updraftplus'];
             if (file_exists($loader)) {
                 require_once $loader;
@@ -119,7 +101,6 @@ class KAF_Manage_Backup {
             ), 502);
         }
 
-        // boot_backup($backup_files, $backup_database, $remote_clean=null, $debug=false, $skip_pending=true)
         $started = $up->boot_backup($do_files, $do_db, $cloud ? null : false);
 
         if ($started === false) {
@@ -137,24 +118,22 @@ class KAF_Manage_Backup {
         ), 202);
     }
 
-    /** ── Internal helpers ──────────────────────────────────────────── */
-
     private function get_backup_history() {
         if (class_exists('UpdraftPlus_Backup_History')) {
             try {
                 return UpdraftPlus_Backup_History::get_history();
             } catch (Throwable $e) {
-                // fall through to option
+
             }
         }
-        // Fallback: option doğrudan
+
         $h = get_option('updraft_backup_history', array());
         return is_array($h) ? $h : array();
     }
 
     private function summarize_last($history) {
         if (empty($history) || !is_array($history)) return null;
-        // history key'leri timestamp; en yeni
+
         krsort($history);
         $first_key = array_key_first($history);
         $entry = $history[$first_key] ?? null;
@@ -171,7 +150,7 @@ class KAF_Manage_Backup {
     }
 
     private function detect_running_backup() {
-        // UpdraftPlus running flag — option 'updraft_backup_running' varsa veya jobdata transient'inde
+
         $jobdata_keys = wp_cache_get('kaf_updraft_jobs') ?: array();
         if (!empty($jobdata_keys)) return true;
         $options = (array) get_option('updraft_jobdata_array', array());
@@ -179,7 +158,7 @@ class KAF_Manage_Backup {
     }
 
     private function get_active_destinations() {
-        // UpdraftPlus desteklediği remote storage seçenekleri 'updraft_service' option'unda
+
         $service = get_option('updraft_service', '');
         if (empty($service)) return array();
         if (is_string($service)) return array_filter(array_map('trim', explode(',', $service)));

@@ -3,19 +3,17 @@
 Plugin Name: KAF AI – SEO Automation
 Plugin URI: https://kaf.simur.org/wordpress-connector
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.13
+Version: 1.4.14
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
 Domain Path: /languages
 */
 
-// Direkt erişimi engelle
 if (!defined('ABSPATH')) {
     exit;
 }
 
-// Gerekli dosyaları dahil et
 require_once plugin_dir_path(__FILE__) . 'includes/api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/content.php';
 require_once plugin_dir_path(__FILE__) . 'includes/media.php';
@@ -38,7 +36,8 @@ require_once plugin_dir_path(__FILE__) . 'includes/rollback.php';
 require_once plugin_dir_path(__FILE__) . 'includes/site_mutation_log.php';
 require_once plugin_dir_path(__FILE__) . 'includes/redirect_list.php';
 require_once plugin_dir_path(__FILE__) . 'includes/internal_links_list.php';
-// Website Management
+require_once plugin_dir_path(__FILE__) . 'includes/ai_bot_tracker.php';
+
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/_stub.php';
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/sso.php';
 require_once plugin_dir_path(__FILE__) . 'includes/website-management/users.php';
@@ -73,7 +72,7 @@ class KAF_Connector {
     public $site_mutation_log;
     public $redirect_list;
     public $internal_links_list;
-    // Website Management
+
     public $manage_sso;
     public $manage_users;
     public $manage_plugins;
@@ -84,8 +83,7 @@ class KAF_Connector {
     public $manage_backup;
 
     public function __construct() {
-        // Alt sınıfları başlat — crawler_bypass önce instantiate edilmeli
-        // çünkü diğer filter'lar is_crawler_request() çağırır.
+
         $this->crawler_bypass = new KAF_Crawler_Bypass($this);
         $this->api = new KAF_API($this);
         $this->content = new KAF_Content($this);
@@ -94,7 +92,7 @@ class KAF_Connector {
         $this->sitemap = new KAF_Sitemap($this);
         $this->robots = new KAF_Robots($this);
         $this->seo_repair_apply = new KAF_SEO_Repair_Apply($this);
-        // filter'lar
+
         $this->parse_time_filters = new KAF_Parse_Time_Filters($this);
         $this->indexation_control = new KAF_Indexation_Control($this);
         $this->link_rel_policy = new KAF_Link_Rel_Policy($this);
@@ -109,8 +107,8 @@ class KAF_Connector {
         $this->site_mutation_log = new KAF_Site_Mutation_Log($this);
         $this->redirect_list = new KAF_Redirect_List($this);
         $this->internal_links_list = new KAF_Internal_Links_List($this);
-        // Website Management handler'ları
-        // Routes: includes/api.php (kaf/v1/manage/* prefix)
+        $this->ai_bot_tracker = new KAF_AI_Bot_Tracker($this);
+
         $this->manage_sso      = new KAF_Manage_SSO($this);
         $this->manage_users    = new KAF_Manage_Users($this);
         $this->manage_plugins  = new KAF_Manage_Plugins($this);
@@ -119,13 +117,9 @@ class KAF_Connector {
         $this->manage_snippets = new KAF_Manage_Snippets($this);
         $this->manage_content  = new KAF_Manage_Content($this);
         $this->manage_backup   = new KAF_Manage_Backup($this);
-        
-        // Temel hook'ları ekle
+
         add_action('init', array($this, 'load_textdomain'));
-        // v1.4.5 — silent update'te de self-enable garantili: `init` her admin page
-        // load'da çalışır, idempotent (zaten listede ise dokunmaz). Activation hook
-        // sadece deactivate→activate'te tetiklendiği için manuel "Update Now" veya
-        // WP auto-update sonrası tetiklenmiyordu — bu satır o boşluğu kapatır.
+
         add_action('init', 'kaf_self_enable_auto_update');
         add_action('admin_init', array($this, 'register_settings'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_scripts'));
@@ -140,7 +134,6 @@ class KAF_Connector {
         );
     }
 
-    // Ayarları kaydetme
     public function register_settings() {
         register_setting(
             'kaf_connector_options',
@@ -153,9 +146,8 @@ class KAF_Connector {
         );
     }
 
-    // JavaScript & CSS dosyalarını yükleme
     public function enqueue_scripts($hook) {
-        // KAF Connector ana sayfa + alt menü sayfaları
+
         $kaf_hooks = array(
             'toplevel_page_kaf-connector',
             'kaf-connector_page_kaf-connector-history',
@@ -183,20 +175,10 @@ class KAF_Connector {
     }
 }
 
-// Plugin'i başlat
 $kaf_connector = new KAF_Connector();
 
-/**
- * v1.4.4 — KAF Connector kendisini WP'nin native auto-update listesine ekler.
- * Bu sayede gelecek SVN release'lerinde site sahibi elle "Enable auto-updates"
- * tıklamasa bile plugin otomatik güncellenir. Kullanıcı WP-admin → Plugins
- * sayfasından her zaman "Disable auto-updates" linki ile kapatabilir.
- *
- * Idempotent: zaten listede ise dokunmaz. Activation hook (yeni kurulum) +
- * verify_connection success (mevcut kurulum) iki noktada çağrılır.
- */
 function kaf_self_enable_auto_update() {
-    $self = plugin_basename(__FILE__); // örn. "kaf-wp-connector/KAF_Connector.php"
+    $self = plugin_basename(__FILE__);
     $list = (array) get_site_option('auto_update_plugins', array());
     if (!in_array($self, $list, true)) {
         $list[] = $self;

@@ -1,9 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/internal_links_list.php
-// KAF Connector — "İç Linkler" alt-menüsü.
-// kaf_internal_links option'ındaki (url → [{anchor, target}]) eklenmiş "İlgili Sayfalar"
-// linklerinin TAM listesini ayrı bir admin sayfasında render eder (redirect_list pattern'i).
-// Veri kaynağı: apply_related_links -> kaf_internal_links.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -51,7 +46,7 @@ class KAF_Internal_Links_List {
         $entries = $this->entries();
         $total_links = 0;
         foreach ($entries as $e) { $total_links += count($e['links']); }
-        // Pagination — yüzlerce iç-link sayfası tek sayfada basılmasın.
+
         $per_page = 50;
         $total = count($entries);
         $total_pages = (int) max(1, ceil($total / $per_page));

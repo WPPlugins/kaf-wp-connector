@@ -1,25 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Code Snippets
- *
- * functions.php'ye dokunmadan KAF panelden PHP snippet enjekte etme.
- *
- * Storage: option `kaf_snippets` — array of:
- *   { id: int, name: str, code: str, scope: 'global'|'admin'|'frontend',
- *     active: bool, created_at: int, updated_at: int, error: ?str }
- *
- * Execution: plugins_loaded hook'unda aktif snippet'ler eval edilir.
- * Her snippet ayrı try/catch içinde → bir snippet'in hatası diğerlerini durdurmaz.
- * Throwable yakalanır + snippet `error` alanına yazılır + snippet otomatik PASİFLEŞTİRİLİR
- *    ("güvenli bozulma": tek hata sürekli error_log spam yaratmasın).
- * Fatal error yakalanamaz; ama register_shutdown_function ile son çalışan snippet
- *    `kaf_snippet_last_executing` transient'inde tutulur, fatal'da admin uyarı görür.
- *
- * Güvenlik: snippet ekleme/güncelleme yalnızca KAF auth'lu (X-KAF-Auth) request'le yapılır
- * (api.php route'u). KAF panel admin paneli olarak güvenilir kabul edilir; kullanıcının
- * eval ettiği kodu kaf-wp-connector option'unda saklamak Code Snippets eklentisinin
- * çalışma şekliyle aynı.
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -33,13 +12,11 @@ class KAF_Manage_Snippets {
 
     public function __construct($main) {
         $this->main = $main;
-        // Aktif snippet'leri plugins_loaded'da eval et (genel scope için)
+
         add_action('plugins_loaded', array($this, 'execute_active_snippets'), 99);
-        // Fatal sonrası şüpheli snippet'i loglaya
+
         add_action('shutdown', array($this, 'detect_fatal_during_snippet'));
     }
-
-    /** ── Storage helpers ──────────────────────────────────────────── */
 
     private function load_all() {
         $list = get_option(self::OPT_KEY, array());
@@ -59,11 +36,9 @@ class KAF_Manage_Snippets {
         return $max + 1;
     }
 
-    /** ── Endpoints ────────────────────────────────────────────────── */
-
     public function list_snippets(WP_REST_Request $request) {
         $list = $this->load_all();
-        // Sıralama: aktif → pasif, sonra updated_at desc
+
         usort($list, function($a, $b) {
             if (!empty($a['active']) !== !empty($b['active'])) return !empty($a['active']) ? -1 : 1;
             return ($b['updated_at'] ?? 0) <=> ($a['updated_at'] ?? 0);
@@ -86,7 +61,6 @@ class KAF_Manage_Snippets {
             return new WP_REST_Response(array('error' => 'name_and_code_required'), 400);
         }
 
-        // Syntax validate (eval edilmeden önce)
         $syntax = $this->validate_syntax($code);
         if ($syntax !== true) {
             return new WP_REST_Response(array(
@@ -129,7 +103,7 @@ class KAF_Manage_Snippets {
                 return new WP_REST_Response(array('error' => 'syntax_error', 'detail' => $syntax), 400);
             }
             $item['code'] = $code;
-            $item['error'] = null; // syntax fix → error reset
+            $item['error'] = null;
         }
         if (isset($body['scope']))  $item['scope']  = $this->sanitize_scope($body['scope']);
         if (isset($body['active'])) $item['active'] = !empty($body['active']);
@@ -149,8 +123,6 @@ class KAF_Manage_Snippets {
         return new WP_REST_Response(array('deleted' => $id), 200);
     }
 
-    /** ── Execution ────────────────────────────────────────────────── */
-
     public function execute_active_snippets() {
         $list = $this->load_all();
         $is_admin = is_admin();
@@ -161,22 +133,20 @@ class KAF_Manage_Snippets {
             if ($scope === 'admin' && !$is_admin) continue;
             if ($scope === 'frontend' && $is_admin) continue;
 
-            // Şüpheli snippet'i markla — fatal error olursa shutdown handler bunu okuyup
-            // pasifleştirir, infinite-fatal loop'unu engeller.
             set_transient(self::TRANSIENT_LAST, $s['id'], 60);
 
             try {
                 // phpcs:ignore Squiz.PHP.Eval — snippets feature requires eval by design
-                // Snippet pure PHP olarak yazılır (no <?php tag); eval'a doğrudan verilir.
+
                 @eval($s['code']);
-                // Başarılı çalıştı → eski error temizle
+
                 if (!empty($s['error'])) {
                     $list[$i]['error'] = null;
                     $changed = true;
                 }
             } catch (Throwable $e) {
                 $list[$i]['error'] = $e->getMessage();
-                $list[$i]['active'] = false; // güvenli bozulma — sürekli error spam'ini engelle
+                $list[$i]['active'] = false;
                 $changed = true;
                 if (function_exists('error_log')) {
                     error_log('[KAF Snippet #' . $s['id'] . ' "' . $s['name'] . '"] error: ' . $e->getMessage());
@@ -204,8 +174,6 @@ class KAF_Manage_Snippets {
         delete_transient(self::TRANSIENT_LAST);
     }
 
-    /** ── Internal ─────────────────────────────────────────────────── */
-
     private function find_index($list, $id) {
         foreach ($list as $i => $s) {
             if ((int)($s['id'] ?? 0) === (int)$id) return $i;
@@ -218,9 +186,8 @@ class KAF_Manage_Snippets {
         return in_array($scope, $allowed, true) ? $scope : 'global';
     }
 
-    /** PHP kodunu eval etmeden lint et — fatal'dan önce yakalama hattı. */
     private function validate_syntax($code) {
-        // PHP open-tag prefix ekle; eval HTML çıkış tag ile çalışıyor, lint için tam blok lazım.
+
         $wrapped = "<?php\n" . $code;
         $tmp = tempnam(sys_get_temp_dir(), 'kaf_snippet_');
         file_put_contents($tmp, $wrapped);

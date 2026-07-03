@@ -1,7 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/admin.php
-// KAF Connector — WP Admin Dashboard UI
-// Plugin'in WP içindeki ayar sayfasını render eder.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -10,8 +7,8 @@ if (!defined('ABSPATH')) {
 class KAF_Admin {
     const UPSELL_VERSION     = 'v1';
     const UPSELL_HIDE_DAYS   = 60;
-    const CROSS_SELL_VERSION   = 'v1';  // global cross-sell bildirimi kampanya versiyonu (dismiss key'i)
-    const CROSS_SELL_HIDE_DAYS = 15;    // cross-sell bildirimi kapatılınca kaç gün gizli kalır
+    const CROSS_SELL_VERSION   = 'v1';
+    const CROSS_SELL_HIDE_DAYS = 15;
 
     private $main;
 
@@ -24,7 +21,7 @@ class KAF_Admin {
         add_action('wp_ajax_kaf_upsell_dismiss', array($this, 'upsell_dismiss'));
         add_action('wp_ajax_kaf_crosssell_dismiss', array($this, 'crosssell_dismiss'));
         add_action('current_screen', array($this, 'suppress_third_party_notices'));
-        // KAF sayfaları DIŞINDA (dashboard / diğer eklenti sayfaları) plana göre cross-sell.
+
         add_action('admin_notices', array($this, 'render_cross_sell_notice'));
     }
 
@@ -75,17 +72,14 @@ class KAF_Admin {
             elseif (isset($hreflang['pages']) && is_array($hreflang['pages'])) $hreflang_pages = count($hreflang['pages']);
         }
 
-        // Repair state (backend `_meta` push'larına göre dolar)
         $repair_state_raw = get_option('kaf_repair_state', '');
         $repair_state = !empty($repair_state_raw) ? (json_decode($repair_state_raw, true) ?: null) : null;
 
-        // Aggregate (history)
         $agg = class_exists('KAF_History') ? KAF_History::aggregate() : array(
             'by_url' => array(), 'by_category' => array(),
             'total_batches' => 0, 'total_changes' => 0, 'total_minutes_saved' => 0,
         );
 
-        // Top categories (count desc) — bar chart için
         $top_categories = array();
         foreach ($agg['by_category'] as $cat => $urls) {
             $top_categories[$cat] = count($urls);
@@ -93,12 +87,10 @@ class KAF_Admin {
         arsort($top_categories);
         $top_categories = array_slice($top_categories, 0, 8, true);
 
-        // Top pages (total_changes desc) — kompakt liste için
         $top_pages = $agg['by_url'];
         uasort($top_pages, function ($a, $b) { return $b['total_changes'] - $a['total_changes']; });
         $top_pages = array_slice($top_pages, 0, 5, true);
 
-        // Son 7 gün günlük düzeltme — sparkline
         $activity_7d = array();
         for ($i = 6; $i >= 0; $i--) {
             $d = gmdate('Y-m-d', time() - ($i * 86400));
@@ -120,7 +112,6 @@ class KAF_Admin {
             }
         }
 
-        // WP compat detection
         $active_theme = wp_get_theme();
         $theme_name   = $active_theme ? $active_theme->get('Name') : '';
 
@@ -139,7 +130,6 @@ class KAF_Admin {
             if (is_plugin_active($slug)) $seo_plugins[] = $name;
         }
 
-        // Mutation penetration — postmeta'da `_kaf_*` key'i olan post_id sayısı
         global $wpdb;
         $kaf_postmeta_posts = (int) $wpdb->get_var(
             "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key LIKE '\_kaf\_%'"
@@ -148,14 +138,12 @@ class KAF_Admin {
             "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('post','page')"
         );
 
-        // Connected days
         $connected_at = get_option('kaf_connected_at', '');
         $connected_days = 0;
         if ($connected_at) {
             $connected_days = max(0, (int) floor((time() - strtotime($connected_at)) / 86400));
         }
 
-        // Connection log
         $log_raw = get_option('kaf_connection_log', '');
         $connection_log = !empty($log_raw) ? (json_decode($log_raw, true) ?: array()) : array();
         if (!is_array($connection_log)) $connection_log = array();
@@ -168,11 +156,7 @@ class KAF_Admin {
             'site_name'          => get_bloginfo('name'),
             'site_url'           => get_site_url(),
             'crawler_bypass'     => !empty(get_option('kaf_project_token')),
-            // Panel'deki SEO Repair toggle'ı SSoT — `kaf_repair_state` option'ı backend
-            // applyBatchMeta._meta push'ı ile dolar. class_exists kullanmak yanlıştı:
-            // KAF_SEO_Repair_Apply plugin boot'unda her zaman load ediliyor (KAF_Connector.php:26),
-            // bu nedenle plugin aktifse hep true dönüyordu — SEO Repair kapalı projelerde
-            // "Sayfa Düzeltmeleri AKTİF" sahte sinyali veriyordu.
+
             'apply_batch'        => !empty($repair_state['enabled']),
             'parse_time'         => array(
                 'defer_scripts'             => !empty($parse_cfg['defer_scripts']),
@@ -203,7 +187,6 @@ class KAF_Admin {
         );
     }
 
-    // Otonomi & kanal etiketleri (KAF Panel ile aynı dil)
     private function autonomy_label($mode) {
         if ($mode === 'full') return array('label' => 'Tam Otonom', 'class' => 'kaf-mode-full',
             'desc' => 'Crawl bitiminde KAF AI bulduğu fix\'leri otomatik canlıya alır.');
@@ -218,12 +201,6 @@ class KAF_Admin {
         return array('label' => 'Tanımlanmadı', 'class' => 'kaf-channel-none');
     }
 
-    /**
-     * Auto SEO Blog otonom düzey etiketi. Veri account-meta pull'undan gelir
-     * ($asb = { enabled, keywordMode, publishMode, status }). keywordMode + publishMode
-     * 'full_auto'/'semi_auto' kombinasyonundan düzey türetilir. Veri yoksa (backend eski
-     * veya ulaşılamadı) "Tanımlanmadı".
-     */
     private function auto_seo_blog_label($asb) {
         if (!is_array($asb)) return array('label' => 'Tanımlanmadı', 'class' => 'kaf-mode-none',
             'desc' => 'KAF Panel\'den senkronize ediliyor…');
@@ -239,7 +216,6 @@ class KAF_Admin {
             'desc' => 'Kelime seçimi veya yayından biri otomatik, diğeri senin onayınla.');
     }
 
-    /** Otomasyon bölümü durum rozeti. true→Aktif, false→Pasif, null→— (bilinmiyor). */
     private function status_pill($on) {
         if ($on === true)  return '<span class="kaf-pill kaf-pill-connected"><span class="kaf-dot"></span> Aktif</span>';
         if ($on === false) return '<span class="kaf-pill kaf-pill-idle"><span class="kaf-dot kaf-dot-idle"></span> Pasif</span>';
@@ -264,14 +240,6 @@ class KAF_Admin {
         return substr($code, 0, 4) . str_repeat('•', max(4, $len - 7)) . substr($code, -3);
     }
 
-    /**
-     * Bağlı KAF hesabının efektif planını backend'den çeker (cross-sell kartı plana göre
-     * davransın diye). 1 saat transient cache. Plugin server-side, hesabın planını başka
-     * yoldan bilemez; bu pull handshake ile aynı plugin→backend yönü. Backend'e ulaşılamaz
-     * veya cevap bozuksa null döner → kart eski (genel) davranışına düşer (güvenli default).
-     *
-     * @return array|null { plan, planKey, isTopTier, upgradeTarget } veya null
-     */
     private function get_account_meta() {
         $code = get_option($this->main->option_name);
         if (empty($code)) {
@@ -289,7 +257,7 @@ class KAF_Admin {
         ));
 
         if (is_wp_error($resp) || wp_remote_retrieve_response_code($resp) !== 200) {
-            // Geçici hatada her sayfa yüklemede backend'i dövmemek için kısa negatif cache.
+
             set_transient('kaf_account_meta', array('ok' => false), 10 * MINUTE_IN_SECONDS);
             return null;
         }
@@ -307,11 +275,10 @@ class KAF_Admin {
             'isTopTier'     => !empty($body['isTopTier']),
             'upgradeTarget' => isset($body['upgradeTarget']) && $body['upgradeTarget'] !== null
                                 ? (string) $body['upgradeTarget'] : '',
-            // Otomasyon paneli için Auto SEO Blog durumu (backend automations.autoSeoBlog).
-            // Eski backend bu alanı dönmezse null → kart "Tanımlanmadı" gösterir.
+
             'autoSeoBlog'   => (isset($body['automations']['autoSeoBlog']) && is_array($body['automations']['autoSeoBlog']))
                                 ? $body['automations']['autoSeoBlog'] : null,
-            // Global cross-sell payload (backend plana göre üretir). Eski backend dönmezse null.
+
             'crossSell'     => (isset($body['crossSell']) && is_array($body['crossSell']))
                                 ? $body['crossSell'] : null,
         );
@@ -324,7 +291,6 @@ class KAF_Admin {
         $is_connected    = !empty($connection_code);
         $s               = $this->gather_status();
 
-        // Aktif feature sayacı
         $active_features = 0;
         if ($s['apply_batch'])                            $active_features++;
         if ($s['crawler_bypass'])                         $active_features++;
@@ -338,8 +304,6 @@ class KAF_Admin {
         if ($s['image_attrs_active'])                     $active_features++;
         if ($s['redirect_active'])                        $active_features++;
 
-        // Header rozeti için bağlı hesabın efektif planı (transient-cache'li, get_account_meta
-        // ile aynı kaynak). Backend erişilemezse plan boş → rozet gizlenir (güvenli default).
         $header_acct = $is_connected ? $this->get_account_meta() : null;
         $header_plan = ($header_acct && !empty($header_acct['plan'])) ? $header_acct['plan'] : '';
         ?>
@@ -400,8 +364,7 @@ class KAF_Admin {
                 $autonomy     = $this->autonomy_label($s['repair_state']['autonomousMode'] ?? null);
                 $channel      = $this->channel_label($s['repair_state']['activeMode'] ?? null);
                 $repair_on    = isset($s['repair_state']['enabled']) ? (bool) $s['repair_state']['enabled'] : null;
-                // Auto SEO Blog otomasyon durumu — account-meta pull'undan (1s transient cache;
-                // aşağıdaki cross-sell kartı da aynı çağrıyı kullanır, ikinci çağrı cache'e düşer).
+
                 $acct         = $this->get_account_meta();
                 $asb          = ($acct && !empty($acct['autoSeoBlog'])) ? $acct['autoSeoBlog'] : null;
                 $asb_on       = is_array($asb) ? !empty($asb['enabled']) : null;
@@ -455,7 +418,7 @@ class KAF_Admin {
                     $act_total   = array_sum($s['activity_7d']);
                     ?>
                     <div class="kaf-impact-grid">
-                        <!-- Top Categories — yatay bar -->
+
                         <div class="kaf-card kaf-impact-card">
                             <div class="kaf-card-head">
                                 <h3><span class="dashicons dashicons-chart-bar"></span> Düzeltme Türleri</h3>
@@ -484,7 +447,6 @@ class KAF_Admin {
                             </div>
                         </div>
 
-                        <!-- Top Pages — kompakt liste -->
                         <div class="kaf-card kaf-impact-card">
                             <div class="kaf-card-head">
                                 <h3><span class="dashicons dashicons-star-filled"></span> En Çok Düzeltilen Sayfalar</h3>
@@ -514,7 +476,6 @@ class KAF_Admin {
                             </div>
                         </div>
 
-                        <!-- 7-day Activity sparkline -->
                         <div class="kaf-card kaf-impact-card">
                             <div class="kaf-card-head">
                                 <h3><span class="dashicons dashicons-chart-line"></span> Son 7 Gün</h3>
@@ -549,13 +510,13 @@ class KAF_Admin {
                 <?php endif; ?>
 
                 <div class="kaf-grid">
-                    <!-- Otomasyon Modu (birleşik panel: SEO Hata Düzeltme + Auto SEO Blog) -->
+
                     <div class="kaf-card kaf-card-mode">
                         <div class="kaf-card-head">
                             <h3><span class="dashicons dashicons-superhero-alt"></span> Otomasyon Modu</h3>
                         </div>
                         <div class="kaf-card-body">
-                            <!-- SEO Hata Düzeltme -->
+
                             <div class="kaf-auto-section">
                                 <div class="kaf-auto-section-head">
                                     <span class="kaf-auto-section-title">SEO Hata Düzeltme</span>
@@ -579,7 +540,6 @@ class KAF_Admin {
                                 <?php endif; ?>
                             </div>
 
-                            <!-- Auto SEO Blog -->
                             <div class="kaf-auto-section">
                                 <div class="kaf-auto-section-head">
                                     <span class="kaf-auto-section-title">Auto SEO Blog</span>
@@ -647,7 +607,6 @@ class KAF_Admin {
                         </div>
                     </div>
 
-                    <!-- Sistem & Uyumluluk -->
                     <div class="kaf-card kaf-card-system">
                         <div class="kaf-card-head">
                             <h3><span class="dashicons dashicons-info-outline"></span> Sistem & Uyumluluk</h3>
@@ -697,7 +656,6 @@ class KAF_Admin {
                         </div>
                     </div>
 
-                    <!-- Son Aktivite -->
                     <div class="kaf-card kaf-card-activity">
                         <div class="kaf-card-head">
                             <h3><span class="dashicons dashicons-update"></span> Son Aktivite</h3>
@@ -724,7 +682,6 @@ class KAF_Admin {
                     </div>
                 </div>
 
-                <!-- Aktif Özellikler -->
                 <div class="kaf-section-title kaf-section-title-row">
                     <div>
                         <h2>Aktif Özellikler</h2>
@@ -814,7 +771,7 @@ class KAF_Admin {
                                     <span class="kaf-feature-label"><?php echo esc_html($f['label']); ?></span>
                                     <span class="kaf-feature-state"><?php echo $f['on'] ? 'aktif' : 'pasif'; ?></span>
                                 </div>
-                                <p class="kaf-feature-desc"><?php echo $f['desc']; // safe: caller'da kontrollü string ?></p>
+                                <p class="kaf-feature-desc"><?php echo $f['desc']; ?></p>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -825,9 +782,6 @@ class KAF_Admin {
                 $upsell_hide_secs    = self::UPSELL_HIDE_DAYS * DAY_IN_SECONDS;
                 $show_upsell         = ($upsell_dismissed_at + $upsell_hide_secs) <= time();
 
-                // Plana göre cross-sell: en üst pakette kart anlamsız (her şey zaten dahil) +
-                // "Planını yükselt" yanlış → gizle. Alt pakette CTA kişiselleştirilir.
-                // Plan bilinmiyorsa (backend erişilemez) eski genel davranış korunur.
                 $acct = $this->get_account_meta();
                 if ($acct && !empty($acct['isTopTier'])) {
                     $show_upsell = false;
@@ -837,7 +791,7 @@ class KAF_Admin {
 
                 if ($show_upsell):
                 ?>
-                <!-- Cross-sell: KAF Panel'de daha fazlası -->
+
                 <div class="kaf-card kaf-upsell" data-upsell-version="<?php echo esc_attr(self::UPSELL_VERSION); ?>">
                     <div class="kaf-upsell-bg" aria-hidden="true"></div>
                     <button type="button" class="kaf-upsell-close" aria-label="<?php echo esc_attr__('Bu kartı 60 gün gizle', 'kaf-connector'); ?>">
@@ -913,7 +867,7 @@ class KAF_Admin {
                         </div>
                     </div>
                 </div>
-                <?php endif; // $show_upsell ?>
+                <?php endif; ?>
 
                 <div class="kaf-footer">
                     <p>
@@ -944,10 +898,7 @@ class KAF_Admin {
         }
 
         // KAF backend'e read-only handshake — anahtar geçerli mi + bu site uygun mu?
-        // Backend OK demeden anahtarı kaydetme; aksi halde rastgele KAF_xxx string'i veya
-        // başka bir projeye ait anahtar plugin'de yalancı yeşil mesaj üretir.
-        // NOT: backend route mount path /api/wordpress + route path /wordpress/plugin/handshake
-        // → final URL'de double-prefix var (mevcut /verify ile aynı konvansiyon).
+
         $handshake = wp_remote_post('https://kaf.simur.org/api/wordpress/wordpress/plugin/handshake', array(
             'method'  => 'POST',
             'headers' => array('Content-Type' => 'application/json'),
@@ -970,11 +921,9 @@ class KAF_Admin {
         if ($status === 200 && !empty($body['ok'])) {
             update_option($this->main->option_name, $code);
             update_option('kaf_connected_at', gmdate('c'));
-            delete_transient('kaf_account_meta'); // plan cache'i yeni bağlantıda taze çekilsin
+            delete_transient('kaf_account_meta');
             $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
-            // v1.4.4 — bağlantı sonrası plugin kendisini WP auto-update listesine ekler.
-            // Activation hook yeni kurulumda zaten tetiklenir; bu çağrı eski kurulu ama
-            // henüz bağlanmamış olanları yakalar. Idempotent.
+
             if (function_exists('kaf_self_enable_auto_update')) {
                 kaf_self_enable_auto_update();
             }
@@ -1030,33 +979,25 @@ class KAF_Admin {
         wp_send_json_success();
     }
 
-    /**
-     * KAF sayfaları DIŞINDAKİ admin sayfalarında (dashboard, diğer eklenti sayfaları)
-     * plana göre cross-sell bildirimi. Diğer eklentilerin admin_notices üzerinden global
-     * reklam göstermesiyle aynı mekanizma. Plan kararı backend'de (account-meta.crossSell):
-     * ücretsiz paket → üst pakete yükselt; ücretli paket → kullanmadığı özellikleri rotasyonla.
-     * KAF kendi sayfalarında 3. parti notice'leri temizliyor (suppress_third_party_notices),
-     * orada zaten cross-sell kartı var — bu yüzden burada KAF ekranlarını atlıyoruz.
-     */
     public function render_cross_sell_notice() {
         if (!current_user_can('manage_options')) {
             return;
         }
         $screen = get_current_screen();
         if ($screen && !empty($screen->id) && strpos($screen->id, 'kaf-connector') !== false) {
-            return; // KAF sayfasında kart zaten var — çiftleme yok
+            return;
         }
         if (empty(get_option($this->main->option_name))) {
-            return; // bağlı değil
+            return;
         }
         $dismissed_at = (int) get_user_meta(get_current_user_id(), 'kaf_crosssell_dismissed_' . self::CROSS_SELL_VERSION, true);
         if (($dismissed_at + self::CROSS_SELL_HIDE_DAYS * DAY_IN_SECONDS) > time()) {
-            return; // bu kullanıcı kapatmış (CROSS_SELL_HIDE_DAYS gün)
+            return;
         }
 
         $acct = $this->get_account_meta();
         if (!$acct || empty($acct['crossSell']) || !is_array($acct['crossSell'])) {
-            return; // en üst paket, backend erişilemez veya eski backend
+            return;
         }
         $cs   = $acct['crossSell'];
         $mode = isset($cs['mode']) ? $cs['mode'] : '';
@@ -1069,7 +1010,7 @@ class KAF_Admin {
             $body      = $plan !== ''
                 ? sprintf('%s paketi sitenizdeki SEO hatalarını otomatik tespit edip kendiliğinden düzeltir; üstüne otomatik içerik üretimi, rakip anahtar kelime analizi ve backlink araçları tek panelde.', $plan)
                 : 'Üst pakette SEO hataları otomatik tespit edilip düzeltilir; tüm SEO otomasyon araçları açılır.';
-            // Kampanya kuponu (backend coupon + couponRate) — kart üstünde indirim rozeti + kod olarak gösterilir.
+
             if (!empty($cs['coupon']) && !empty($cs['couponRate'])) {
                 $coupon_code = (string) $cs['coupon'];
                 $coupon_rate = (int) $cs['couponRate'];
@@ -1082,7 +1023,7 @@ class KAF_Admin {
             if (empty($features)) {
                 return;
             }
-            // Günlük rotasyon — hep aynısını gösterme, özellikleri sırayla dolaş.
+
             $idx       = ((int) gmdate('z')) % count($features);
             $f         = is_array($features[$idx]) ? $features[$idx] : array();
             $title     = isset($f['title']) ? (string) $f['title'] : 'KAF AI';
@@ -1094,7 +1035,7 @@ class KAF_Admin {
         }
 
         if ($cta_url === '' || !preg_match('#^https?://#', $cta_url)) {
-            return; // CTA olmadan bildirim gösterme
+            return;
         }
         $nonce = wp_create_nonce('kaf_connector_nonce');
         $logo  = plugins_url('assets/kaf-logo.png', dirname(__FILE__));
@@ -1125,32 +1066,32 @@ class KAF_Admin {
             </div>
         </div>
         <style>
-        .kaf-xsell{position:relative;margin:16px 20px 18px 0;border-radius:14px;color:#fff;overflow:hidden;
-            background:linear-gradient(120deg,#3730a3 0%,#6d28d9 52%,#7c3aed 100%);box-shadow:0 10px 28px rgba(79,70,229,.28)}
+        .kaf-xsell{position:relative;margin:16px 20px 18px 0;border-radius:14px;color:
+            background:linear-gradient(120deg,
         .kaf-xsell:before{content:"";position:absolute;inset:0;pointer-events:none;
             background:radial-gradient(circle at 90% -30%,rgba(255,255,255,.20),transparent 42%)}
         .kaf-xsell-inner{position:relative;display:flex;align-items:center;gap:18px;padding:18px 24px}
         .kaf-xsell-logo{flex:0 0 auto;width:88px;height:88px;display:flex;align-items:center;justify-content:center}
         .kaf-xsell-logo img{width:88px;height:88px;display:block;border-radius:50%;filter:drop-shadow(0 3px 10px rgba(0,0,0,.32))}
         .kaf-xsell-main{flex:1 1 auto;min-width:0}
-        .kaf-xsell-eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#c7d2fe;margin-bottom:5px}
-        .kaf-xsell-title{font-size:19px;font-weight:800;line-height:1.25;margin:0 0 5px;color:#fff}
-        .kaf-xsell-sub{font-size:13.5px;line-height:1.5;color:#e5e7fb;margin:0 0 13px;max-width:680px}
+        .kaf-xsell-eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:
+        .kaf-xsell-title{font-size:19px;font-weight:800;line-height:1.25;margin:0 0 5px;color:
+        .kaf-xsell-sub{font-size:13.5px;line-height:1.5;color:
         .kaf-xsell-actions{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
-        .kaf-xsell-cta{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#4338ca!important;
+        .kaf-xsell-cta{display:inline-flex;align-items:center;gap:8px;background:
             font-weight:700;font-size:14px;padding:10px 20px;border-radius:9px;text-decoration:none;
             box-shadow:0 5px 14px rgba(0,0,0,.20);transition:transform .12s,box-shadow .12s}
-        .kaf-xsell-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.28);color:#3730a3!important}
-        .kaf-xsell-coupon{font-size:12px;color:#e5e7fb}
-        .kaf-xsell-code{display:inline-block;font-weight:800;letter-spacing:.05em;color:#fff;
+        .kaf-xsell-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.28);color:
+        .kaf-xsell-coupon{font-size:12px;color:
+        .kaf-xsell-code{display:inline-block;font-weight:800;letter-spacing:.05em;color:
             background:rgba(255,255,255,.16);border:1px dashed rgba(255,255,255,.55);border-radius:6px;padding:3px 10px;margin-right:6px}
         .kaf-xsell-badge{flex:0 0 auto;width:88px;height:88px;border-radius:50%;
-            background:radial-gradient(circle at 35% 30%,#fde047,#f59e0b);color:#7c2d12;display:flex;flex-direction:column;
-            align-items:center;justify-content:center;transform:rotate(9deg);box-shadow:0 6px 16px rgba(0,0,0,.30);border:3px solid #fff}
+            background:radial-gradient(circle at 35% 30%,
+            align-items:center;justify-content:center;transform:rotate(9deg);box-shadow:0 6px 16px rgba(0,0,0,.30);border:3px solid
         .kaf-xsell-badge-num{font-size:25px;font-weight:900;line-height:1}
         .kaf-xsell-badge-txt{font-size:10px;font-weight:800;letter-spacing:.10em;margin-top:1px}
         .kaf-xsell-x{position:absolute;top:11px;right:13px;z-index:2;width:27px;height:27px;border:0;border-radius:50%;
-            background:rgba(255,255,255,.16);color:#fff;font-size:19px;line-height:1;cursor:pointer;transition:background .12s}
+            background:rgba(255,255,255,.16);color:
         .kaf-xsell-x:hover{background:rgba(255,255,255,.32)}
         @media (max-width:782px){.kaf-xsell-badge{display:none}.kaf-xsell-inner{flex-wrap:wrap;gap:14px}.kaf-xsell-sub{max-width:none}}
         </style>
@@ -1194,7 +1135,6 @@ class KAF_Admin {
         wp_send_json_success();
     }
 
-    // Connection log — append-only, son 50 entry tutulur
     private function append_connection_log($event, $message) {
         $raw  = get_option('kaf_connection_log', '');
         $log  = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();

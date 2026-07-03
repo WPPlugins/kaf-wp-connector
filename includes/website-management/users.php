@@ -1,12 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: WP Kullanıcı Yönetimi
- *
- * Site WP kullanıcılarını KAF panelden listele/oluştur/güncelle/şifre sıfırla/sil.
- * Plugin v1.4.0+ ile aktif.
- *
- * Endpoint: kaf/v1/manage/users (route registration: includes/api.php)
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -113,13 +105,11 @@ class KAF_Manage_Users {
 
         $body = $request->get_json_params() ?: $request->get_params();
 
-        // Mod 1: KAF panelden yeni şifre direkt gönderildiyse
         if (!empty($body['new_password'])) {
             wp_set_password((string)$body['new_password'], $id);
             return new WP_REST_Response(array('mode' => 'direct_set'), 200);
         }
 
-        // Mod 2: Standart "şifremi unuttum" mailini tetikle
         if (!function_exists('retrieve_password')) {
             require_once ABSPATH . 'wp-login.php';
         }

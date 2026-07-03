@@ -1,9 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Stub Helper
- * Henüz aktif olmayan uçlar bu helper'ı çağırarak
- * 501 NOT_IMPLEMENTED_IN_THIS_VERSION döner.
- */
 
 if (!defined('ABSPATH')) {
     exit;

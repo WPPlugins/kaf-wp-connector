@@ -1,17 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/hreflang_extensions.php
-// Hreflang Extensions.
-// 2 kod: INTL.HREFLANG_RETURN_MISSING (reciprocal hreflang inject) +
-// INTL.INVALID_LANG_CODE (<html lang> normalize)
-//
-// Policy:
-// wp_options.kaf_hreflang_map  (JSON) {
-// "pages": [
-// { "url": "https://example.com/tr/x", "locale": "tr-TR",
-// "alternates": [{"url":"https://example.com/en/x","locale":"en-US"}] }
-// ]
-// }
-// wp_options.kaf_lang_code    (string, e.g. "tr-TR") — language_attributes override.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -46,10 +33,6 @@ class KAF_Hreflang_Extensions {
         $decoded = json_decode($raw, true);
         if (!is_array($decoded)) return;
 
-        // MD şemasına hizala →
-        // {"map":[{"url":"...","alternates":[{"hreflang":"tr-TR","href":"..."}]}]}
-        // Eski kod `$decoded['pages']` + `locale` + `alternates[].{url,locale}` bekliyordu
-        // ama set_map body'yi direk kaydediyor → render sessiz atlıyordu (bug #5).
         $pages = null;
         if (!empty($decoded['map']) && is_array($decoded['map'])) {
             $pages = $decoded['map'];
@@ -64,7 +47,7 @@ class KAF_Hreflang_Extensions {
 
             $alternates = isset($page['alternates']) && is_array($page['alternates']) ? $page['alternates'] : array();
             foreach ($alternates as $alt) {
-                // Yeni şema: {hreflang, href}
+
                 $hreflang = $alt['hreflang'] ?? ($alt['locale'] ?? '');
                 $href     = $alt['href']     ?? ($alt['url']    ?? '');
                 if (empty($hreflang) || empty($href)) continue;
@@ -72,7 +55,6 @@ class KAF_Hreflang_Extensions {
                     esc_attr($hreflang), esc_url($href));
             }
 
-            // x-default = self URL
             printf('<link rel="alternate" hreflang="x-default" href="%s" />' . "\n",
                 esc_url($page['url']));
             break;
@@ -83,7 +65,7 @@ class KAF_Hreflang_Extensions {
         if ($this->bypass_active()) return $output;
         $lang = get_option($this->lang_option, '');
         if (empty($lang)) return $output;
-        // lang="..." attribute'unu override et
+
         if (preg_match('/lang=([\'"])([^\'"]*)\1/', $output)) {
             return preg_replace('/lang=([\'"])([^\'"]*)\1/', 'lang="' . esc_attr($lang) . '"', $output, 1);
         }

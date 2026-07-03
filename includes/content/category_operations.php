@@ -1,18 +1,16 @@
 <?php
-	
-// includes/content/category_operations.php
+
 if (!defined('ABSPATH')) {
     exit;
 }
 
 class KAF_Category_Operations {
     private $main;
-    
+
     public function __construct($main) {
         $this->main = $main;
     }
-    
-    // Kategorileri listele
+
     public function get_categories() {
         $categories = get_categories(array(
             'hide_empty' => false,
@@ -35,10 +33,9 @@ class KAF_Category_Operations {
         return new WP_REST_Response($data, 200);
     }
 
-    // Yeni kategori oluştur
     public function create_category($request) {
         $params = $request->get_params();
-        
+
         $args = array(
             'description' => isset($params['description']) ? $params['description'] : '',
             'slug' => isset($params['slug']) ? $params['slug'] : sanitize_title($params['name']),
@@ -46,8 +43,8 @@ class KAF_Category_Operations {
         );
 
         $result = wp_insert_term(
-            $params['name'],     // Kategori adı
-            'category',          // Taxonomy
+            $params['name'],
+            'category',
             $args
         );
 

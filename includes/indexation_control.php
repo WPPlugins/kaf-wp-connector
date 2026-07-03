@@ -1,22 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/indexation_control.php
-// Indexation Control.
-// 5 kod: CRAWL.FILTER/PAGINATION/SEARCH/TAG_PAGES_INDEXABLE + CRAWL_PRIORITY.LOW_VALUE_INDEXED
-//
-// Policy storage: wp_options.kaf_indexation_rules (JSON string).
-// Structure:
-// {
-// "rules": [
-// { "pattern": "/tag/*",    "directive": "noindex,follow" },
-// { "pattern": "/search",   "directive": "noindex,nofollow" },
-// { "pattern": "?filter=*", "directive": "noindex,follow" },
-// { "url":     "https://example.com/low-value", "directive": "noindex" }
-// ]
-// }
-//
-// Guard: homepage + ön-tanımlı allowlist asla noindex.
-// Filter: wp_robots (WP 5.7+). Ekleme / üzerine yazma; mevcut directive'i korumak için
-// 'index' directive'ını kaldırıp 'noindex' ekliyoruz, diğerleri whitelist tabanlı merge.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -48,16 +30,16 @@ class KAF_Indexation_Control {
         if (!empty($rule['url']) && $rule['url'] === $url) return true;
         if (!empty($rule['pattern'])) {
             $p = $rule['pattern'];
-            // /tag/* → path starts with /tag/
+
             if (substr($p, 0, 1) === '/' && substr($p, -1) === '*') {
                 $prefix = substr($p, 0, -1);
                 if (strpos($path, $prefix) === 0) return true;
             }
-            // /search → path exact
+
             if (substr($p, 0, 1) === '/' && substr($p, -1) !== '*' && $path === $p) return true;
-            // ?filter=* → query string contains 'filter='
+
             if (substr($p, 0, 1) === '?' && substr($p, -1) === '*') {
-                $needle = substr($p, 1, -1); // filter=
+                $needle = substr($p, 1, -1);
                 if ($query && strpos($query, $needle) !== false) return true;
             }
         }
@@ -66,7 +48,7 @@ class KAF_Indexation_Control {
 
     public function filter_robots($directives) {
         if ($this->bypass_active()) return $directives;
-        if (is_front_page() || is_home()) return $directives; // allowlist
+        if (is_front_page() || is_home()) return $directives;
         $rules = $this->rules();
         if (empty($rules)) return $directives;
 

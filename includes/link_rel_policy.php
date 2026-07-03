@@ -1,16 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/link_rel_policy.php
-// Link rel Yönetimi.
-// 2 kod: LINKS.EXTERNAL_DOFOLLOW_TOO_MANY + LINKS.INTERNAL_NOFOLLOW
-//
-// Policy: wp_options.kaf_link_rel_policy (JSON).
-// {
-// "external": { "default_rel": "nofollow noopener", "whitelist_domains": ["partner.com"] },
-// "internal": { "strip_nofollow": true }
-// }
-//
-// Runtime injection via the_content — DB'ye yazmaz, revert tek tık.
-// <a data-kaf-skip="rel"> manuel override.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -22,7 +10,7 @@ class KAF_Link_Rel_Policy {
 
     public function __construct($main) {
         $this->main = $main;
-        // Sonra çalışsın — diğer filter'lar content'i şekillendirmiş olsun (mixed_content dahil)
+
         add_filter('the_content', array($this, 'filter_content'), 1000);
     }
 
@@ -53,14 +41,14 @@ class KAF_Link_Rel_Policy {
         $self = $this;
         return preg_replace_callback('#<a\s([^>]*)>#i', function ($m) use ($site_host, $whitelist, $default_rel, $strip_nofollow_internal, $self) {
             $attrs = $m[1];
-            // Skip opt-out
+
             if (preg_match('/data-kaf-skip=([\'"])rel\1/', $attrs)) return $m[0];
-            // href yakala
+
             if (!preg_match('/href=([\'"])(.*?)\1/i', $attrs, $href_m)) return $m[0];
             $href = $href_m[2];
             $host = parse_url($href, PHP_URL_HOST);
             $is_external = !empty($host) && $host !== $site_host;
-            // whitelist → external ama policy uygulanma
+
             foreach ($whitelist as $w) {
                 if (stripos($host, $w) !== false) { $is_external = false; break; }
             }

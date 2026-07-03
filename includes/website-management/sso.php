@@ -1,12 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: SSO (One-Click WP Admin Login)
- *
- * KAF panelinden "WP Admin'e Git" tıklandığında HMAC-imzalı tek kullanımlık token ile
- * WordPress yönetici paneline şifresiz giriş. Token TTL 60s + nonce replay koruma.
- *
- * Plugin v1.4.0+ ile aktif.
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -22,7 +14,6 @@ class KAF_Manage_SSO {
         $this->main = $main;
     }
 
-    /** SSO route public; token query'de doğrulanır. */
     public function check_permission() { return true; }
 
     public function login(WP_REST_Request $request) {
@@ -36,11 +27,9 @@ class KAF_Manage_SSO {
         if (count($parts) !== 2) return $this->fail('malformed_token');
         list($payload_b64, $sig_b64) = $parts;
 
-        // HMAC doğrula
         $expected = $this->base64url_encode(hash_hmac('sha256', $payload_b64, $code, true));
         if (!hash_equals($expected, $sig_b64)) return $this->fail('signature_invalid');
 
-        // Payload decode + validate
         $raw = $this->base64url_decode($payload_b64);
         $payload = json_decode($raw, true);
         if (!is_array($payload)) return $this->fail('malformed_payload');
@@ -52,15 +41,9 @@ class KAF_Manage_SSO {
             return $this->fail('nonce_invalid');
         }
 
-        // Replay koruma
         if ($this->is_nonce_used($payload['nonce'])) return $this->fail('nonce_replay');
         $this->mark_nonce_used($payload['nonce'], $now);
 
-        // Kullanıcı seç — KAF panelinden gelen her yönetim oturumu TAM YETKİYLE açar.
-        // Token'daki email ile WP user eşlemesi YAPILMAZ: o email WP'de düşük yetkili bir
-        // kullanıcıya (örn. subscriber) denk gelebilir ve kısıtlı admin paneli açardı.
-        // Her zaman site'ın ilk administrator'ı ile giriş yapılır.
-        // payload.sub yalnızca HMAC imza doğrulaması için taşınır; rol kararını etkilemez.
         $admins = get_users(array(
             'role'    => 'administrator',
             'number'  => 1,
@@ -70,7 +53,6 @@ class KAF_Manage_SSO {
         $user = !empty($admins) ? $admins[0] : null;
         if (!$user) return $this->fail('no_admin_user');
 
-        // Cookie set + redirect
         wp_clear_auth_cookie();
         wp_set_current_user($user->ID);
         wp_set_auth_cookie($user->ID, false, is_ssl());

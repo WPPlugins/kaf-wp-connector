@@ -1,8 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/policies.php
-// KAF Connector — Aktif Kurallar alt-menü sayfası.
-// "Plugin tam olarak ne uyguluyor?" → her feature'ın gerçek konfigürasyonunu detay seviyesinde gösterir.
-// Tüm veri lokal WP option'larından + postmeta'dan okunur (backend roundtrip yok).
 
 if (!defined('ABSPATH')) {
     exit;
@@ -188,7 +184,6 @@ class KAF_Policies {
         <?php
     }
 
-    /* Sitemap */
     private function section_sitemap() {
         $urls_raw = get_option('kaf_sitemap_urls', '');
         $urls = is_array($urls_raw) ? $urls_raw : (is_string($urls_raw) ? maybe_unserialize($urls_raw) : array());

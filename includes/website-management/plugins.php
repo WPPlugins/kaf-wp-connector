@@ -1,17 +1,4 @@
 <?php
-/**
- * KAF WP Connector — Website Management: Plugin Yönetimi
- *
- * Liste / aktif-pasif / kur / sil / güncelle / auto-update toggle / sürüm-kilitle / terk-edilmiş tarama.
- * WP Core API: get_plugins, activate_plugin, deactivate_plugins, delete_plugins, Plugin_Upgrader.
- *
- * Sürüm kilidi: kaf_plugin_locks option'unda `[plugin_file => true]` map'i.
- *   site_transient `update_plugins`'den kilitli pluginlerin update bilgisi `pre_set_site_transient_update_plugins`
- *   filter'ı ile çıkarılır → WP'nin kazara güncellemesi engellenir (oto-update + dashboard uyarısı).
- *
- * Terk edilmiş tarama: wp.org plugin info API'si (`plugins_api`) son güncellenme tarihini döner;
- * 2 yıldan eski güncellenmemişse "abandoned" işaretlenir.
- */
 
 if (!defined('ABSPATH')) {
     exit;
@@ -20,21 +7,18 @@ if (!defined('ABSPATH')) {
 class KAF_Manage_Plugins {
     private $main;
 
-    /** Sürüm kilidi option key'i — single map of plugin_file => true */
     const LOCK_OPT = 'kaf_plugin_locks';
-    /** Terk edilmiş eşiği — son güncellemeden bu kadar gün geçtiyse "abandoned" */
-    const ABANDONED_DAYS = 730; // 2 yıl
+
+    const ABANDONED_DAYS = 730;
 
     public function __construct($main) {
         $this->main = $main;
 
-        // Sürüm kilidi: WP update transient'inden kilitli pluginleri çıkar — kazara update engeli.
         add_filter('pre_set_site_transient_update_plugins', array($this, 'filter_locked_from_updates'), 50);
-        // Auto-update karar filtresi: kilit varsa WP'ye "auto-update etme" de.
+
         add_filter('auto_update_plugin', array($this, 'block_locked_auto_update'), 10, 2);
     }
 
-    /** ── Helpers ───────────────────────────────────────────────────── */
     private function ensure_includes() {
         if (!function_exists('get_plugins')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -89,8 +73,6 @@ class KAF_Manage_Plugins {
         );
     }
 
-    /** ── Endpoints ─────────────────────────────────────────────────── */
-
     public function list_plugins(WP_REST_Request $request) {
         $this->ensure_includes();
         $all = get_plugins();
@@ -98,7 +80,7 @@ class KAF_Manage_Plugins {
         foreach ($all as $file => $data) {
             $list[] = $this->plugin_to_array($file, $data);
         }
-        // active_first sıralama UI'ya kolaylık (frontend yine sortlayabilir)
+
         usort($list, function($a, $b) {
             if ($a['is_active'] !== $b['is_active']) return $a['is_active'] ? -1 : 1;
             return strcasecmp($a['name'], $b['name']);
@@ -113,7 +95,7 @@ class KAF_Manage_Plugins {
     public function toggle_plugin(WP_REST_Request $request) {
         $this->ensure_includes();
         $slug   = $this->resolve_plugin_file($request['slug']);
-        $action = $request['action']; // activate | deactivate
+        $action = $request['action'];
 
         if (!$slug) return new WP_REST_Response(array('error' => 'plugin_not_found'), 404);
 
@@ -126,7 +108,7 @@ class KAF_Manage_Plugins {
         }
 
         if ($action === 'deactivate') {
-            // KAF connector kendisini deactivate yasaktır — bağlantıyı kesersin
+
             if (basename(dirname($slug)) === 'kaf-wp-connector' || basename($slug, '.php') === 'KAF_Connector') {
                 return new WP_REST_Response(array('error' => 'cannot_deactivate_self'), 400);
             }
@@ -153,7 +135,7 @@ class KAF_Manage_Plugins {
             $msg = is_wp_error($res) ? $res->get_error_message() : 'delete_returned_false';
             return new WP_REST_Response(array('error' => 'delete_failed', 'detail' => $msg), 500);
         }
-        // lock + auto_update entry temizliği
+
         $locks = $this->get_locks();
         unset($locks[$slug]);
         $this->set_locks($locks);
@@ -164,7 +146,7 @@ class KAF_Manage_Plugins {
     public function install_plugin(WP_REST_Request $request) {
         $this->ensure_includes();
         $body = $request->get_json_params() ?: $request->get_params();
-        $source_type = $body['source'] ?? 'wp_org_slug'; // 'wp_org_slug' | 'zip_url'
+        $source_type = $body['source'] ?? 'wp_org_slug';
         $activate = !empty($body['activate']);
 
         $package = null;
@@ -172,7 +154,7 @@ class KAF_Manage_Plugins {
         if ($source_type === 'wp_org_slug') {
             $slug = sanitize_key($body['slug'] ?? '');
             if (!$slug) return new WP_REST_Response(array('error' => 'missing_slug'), 400);
-            // wp.org info'dan zip URL'ini al
+
             include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
             $api = plugins_api('plugin_information', array('slug' => $slug, 'fields' => array('sections' => false)));
             if (is_wp_error($api)) {
@@ -203,23 +185,6 @@ class KAF_Manage_Plugins {
         ), 201);
     }
 
-    /**
-     * Deterministik wp.org sürüm zip'ini doğrudan indirip eklentinin üzerine yazar.
-     * Update-check transient'ine / wp.org propagasyonuna HİÇ bakmaz: WP_Upgrader::run
-     * clear_destination ile eski eklenti klasörünü silip yeni dosyaları kurar. Fleet'in
-     * "release anında güncelle" gereksinimini sürümden bağımsız karşılar.
-     *
-     * Neden upgradedeğil? Plugin_Upgrader->upgradeupdate_plugins transient'ine
-     * bağımlıdır; WP "bu eklenti için güncelleme yok" derse indirmeden "latest version"
-     * 500'ü atar (wp.org info ⇄ update-check propagasyon lag'i + WP 7.0'da enjekte edilen
-     * transient kaydının upgradeokumadan silinmesi). runo guard'ı tümden by-pass eder.
-     *
-     * Güvenlik/sağlamlık:
-     * $version katı semver regex ile doğrulanır (URL'e gömülen tek değişken segment).
-     * Paket host'u + slug sabit (downloads.wordpress.org + eklentinin kendi dizini).
-     * Kurulu sürüm hedeften büyük/eşitse no-op (downgrade yok), 200 idempotent döner.
-     * clear_destination yalnızca eklentinin KENDİ klasörünü hedefler (zip kökü = slug dizini).
-     */
     private function install_specific_version($plugin_file, $version) {
         if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $version)) {
             return new WP_REST_Response(array('error' => 'invalid_target_version', 'detail' => $version), 400);
@@ -229,7 +194,7 @@ class KAF_Manage_Plugins {
             return new WP_REST_Response(array('plugin' => $plugin_file, 'new_version' => $installed, 'noop' => true), 200);
         }
 
-        $wporg_slug = dirname($plugin_file); // "kaf-wp-connector"
+        $wporg_slug = dirname($plugin_file);
         $package = sprintf('https://downloads.wordpress.org/plugin/%s.%s.zip', $wporg_slug, $version);
         $was_active = is_plugin_active($plugin_file);
 
@@ -240,7 +205,7 @@ class KAF_Manage_Plugins {
         $result = $upgrader->run(array(
             'package'                     => $package,
             'destination'                 => WP_PLUGIN_DIR,
-            'clear_destination'           => true,  // eski klasörü sil, yeni dosyaları kur
+            'clear_destination'           => true,
             'clear_working'               => true,
             'abort_if_destination_exists' => false,
             'hook_extra'                  => array(
@@ -280,18 +245,12 @@ class KAF_Manage_Plugins {
             return new WP_REST_Response(array('error' => 'plugin_locked', 'detail' => 'Sürüm kilidi kaldırılmadan güncellenemez.'), 423);
         }
 
-        // Fleet hedef sürümü: backend target_version geçerse wp.org update-check API'sini
-        // (info ⇄ update-check propagasyon lag'i) HİÇ beklemeden deterministik zip'i indirip
-        // eklenti dosyalarının üzerine yazarız — release anında, sürümden bağımsız (bkz.
-        // install_specific_version). Eski upgrade()-tabanlı yol WP'nin "güncelleme yok"
-        // guard'ına takılıp "latest version" 500'ü atabiliyordu (WP 7.0).
         $body = $request->get_json_params() ?: $request->get_params();
         $target_version = isset($body['target_version']) ? sanitize_text_field($body['target_version']) : '';
         if ($target_version !== '') {
             return $this->install_specific_version($slug, $target_version);
         }
 
-        // target_version yoksa (manuel/UI tetikli) WP'nin kendi güncelleyicisi kullanılır.
         wp_update_plugins();
         $skin = new WP_Ajax_Upgrader_Skin();
         $upgrader = new Plugin_Upgrader($skin);
@@ -300,7 +259,7 @@ class KAF_Manage_Plugins {
             $err = is_wp_error($result) ? $result->get_error_message() : implode('; ', $skin->get_errors()->get_error_messages() ?: array('update_failed_or_no_update'));
             return new WP_REST_Response(array('error' => 'update_failed', 'detail' => $err), 500);
         }
-        // Yeniden aktif et (upgrade aktif eklentiyi pasife aldıysa)
+
         if (!is_plugin_active($slug)) {
             activate_plugin($slug);
         }
@@ -338,7 +297,7 @@ class KAF_Manage_Plugins {
         $locks = $this->get_locks();
         if ($lock) {
             $locks[$slug] = true;
-            // Kilit aktifse auto-update da kapatılır
+
             $this->remove_from_auto_update($slug);
         } else {
             unset($locks[$slug]);
@@ -357,7 +316,7 @@ class KAF_Manage_Plugins {
         $report = array();
         foreach ($all as $file => $data) {
             $slug = dirname($file) === '.' ? basename($file, '.php') : dirname($file);
-            // wp.org sorgusu — wp.org dışında host edilen pluginler için bu slug bulunamaz
+
             $info = plugins_api('plugin_information', array('slug' => $slug, 'fields' => array('sections' => false, 'last_updated' => true)));
             if (is_wp_error($info)) {
                 $report[] = array(
@@ -391,8 +350,6 @@ class KAF_Manage_Plugins {
         ), 200);
     }
 
-    /** ── Filter hooks ──────────────────────────────────────────────── */
-
     public function filter_locked_from_updates($value) {
         if (empty($value) || empty($value->response)) return $value;
         $locks = $this->get_locks();
@@ -411,14 +368,12 @@ class KAF_Manage_Plugins {
         return $update;
     }
 
-    /** ── Internal helpers ──────────────────────────────────────────── */
-
     private function resolve_plugin_file($slug_or_file) {
         $this->ensure_includes();
         $all = get_plugins();
-        // Tam dosya adı (örn: "akismet/akismet.php")
+
         if (isset($all[$slug_or_file])) return $slug_or_file;
-        // Sadece dizin slug'ı verildi (örn: "akismet")
+
         foreach (array_keys($all) as $file) {
             if (dirname($file) === $slug_or_file) return $file;
             if (basename($file, '.php') === $slug_or_file) return $file;

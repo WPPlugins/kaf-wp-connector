@@ -1,11 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/crawler_bypass.php
-// KAF crawler bypass altyapısı.
-// Backend crawler (single_crawler.engine.js) her request'e `X-KAF-Project-Token`
-// header'ı enjekte eder. Plugin'in mutation filter'ları bu request geldiğinde
-// is_crawler_request() = true görür ve raw içeriği döndürür; böylece audit
-// skoru pixel/WP mutation'larıyla maskelenmeden kök nedeni ölçer
-// (development-rules.md Health Score + KAF Koruması).
 
 if (!defined('ABSPATH')) {
     exit;

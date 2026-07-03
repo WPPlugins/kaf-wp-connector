@@ -1,5 +1,4 @@
-/* wp-plugins/kaf-wp-connector/js/kaf-connector.js */
-/* KAF Connector — admin dashboard interactions. */
+
 jQuery(document).ready(function ($) {
     var $message = $('#kaf-message');
 
@@ -26,7 +25,6 @@ jQuery(document).ready(function ($) {
         }
     }
 
-    // Bağlan
     $('#kaf-connect').on('click', function () {
         var $btn = $(this);
         var code = $.trim($('#kaf_connection_code').val());
@@ -67,7 +65,6 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    // Enter ile bağlan
     $('#kaf_connection_code').on('keydown', function (e) {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -75,7 +72,6 @@ jQuery(document).ready(function ($) {
         }
     });
 
-    // Bağlantıyı kes
     $('#kaf-disconnect').on('click', function () {
         if (!window.confirm('Bağlantıyı kesmek istediğine emin misin? KAF Panel bu siteye REST API üzerinden erişimi kaybeder.')) {
             return;
@@ -105,7 +101,6 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    // Rollback (Geri Al) — diff timeline event'inde
     $(document).on('click', '.kaf-rollback-btn', function () {
         var $btn = $(this);
         var $event = $btn.closest('.kaf-event');
@@ -150,7 +145,6 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    // Cross-sell upsell card — dismiss (60 gün gizle)
     $(document).on('click', '.kaf-upsell-close', function () {
         var $card = $(this).closest('.kaf-upsell');
         var version = $card.data('upsell-version') || 'v1';
@@ -166,7 +160,6 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    // Anahtarı kopyala (mask'a tıklayınca)
     $('.kaf-code').on('click', function () {
         var full = $(this).attr('data-full');
         if (!full) return;

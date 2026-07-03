@@ -1,13 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/image_attrs.php
-// Image Attribute Optimizasyonu.
-// 2 kod: IMAGES.FETCH_PRIORITY_MISSING + IMAGES.PRELOAD_CRITICAL_MISSING
-//
-// Policy: wp_options.kaf_image_attrs (JSON).
-// {
-// "fetchpriority_high_attachment_ids": [123, 456],
-// "preload_critical": [{"url": "/wp-content/uploads/hero.webp", "as": "image", "type": "image/webp"}]
-// }
 
 if (!defined('ABSPATH')) {
     exit;
@@ -42,7 +33,7 @@ class KAF_Image_Attrs {
         $id = is_object($attachment) ? (int) $attachment->ID : (int) $attachment;
         if (in_array($id, $target, true)) {
             $attr['fetchpriority'] = 'high';
-            // loading="lazy" fetchpriority=high ile çelişir, kaldırıyoruz
+
             if (isset($attr['loading']) && $attr['loading'] === 'lazy') {
                 $attr['loading'] = 'eager';
             }

@@ -1,17 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/kaf_ai_content_list.php
-// KAF Connector — KAF AI İçerikleri alt-menü sayfası.
-// KAF tarafından oluşturulan tüm post'ları listeler. Site sahibi WP admin'den
-// "KAF AI hangi içerikleri yazdı, hangi statüde, hangi batch'ten geldi?" sorusunu
-// tek sayfada görür. Read-only — KAF panel zaten edit/delete sunuyor.
-//
-// Veri kaynağı: WP_Query meta_query _kaf_auto_created=1
-// (apply_page_create wp_insert_post sonrası post_meta yazıyor — seo_repair_apply.php).
-// Opsiyonel marker: _kaf_batch_id (her post hangi apply-batch'ten geldi — sayfada
-// "auto-seo-blog-XYZ" gösterilir).
-//
-// Filtreler: status (all/publish/draft/pending/trash), tarih aralığı (7gün/30gün/tümü).
-// Pagination: 20 satır/sayfa.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -20,7 +7,6 @@ if (!defined('ABSPATH')) {
 class KAF_AI_Content_List {
     private $main;
 
-    /** Pagination — sabit. Daha büyük site varsa filter ile kullanıcı daraltır. */
     const PER_PAGE = 20;
 
     public function __construct($main) {
@@ -40,7 +26,6 @@ class KAF_AI_Content_List {
         );
     }
 
-    /** Status → renkli pill (history/policies sayfalarındaki kaf-pill stiline uyumlu). */
     private static function status_pill($status) {
         $map = array(
             'publish' => array('label' => 'Yayında',     'cls' => 'kaf-pill-connected'),
@@ -54,7 +39,6 @@ class KAF_AI_Content_List {
         return '<span class="kaf-pill ' . esc_attr($entry['cls']) . '"><span class="kaf-dot"></span> ' . esc_html($entry['label']) . '</span>';
     }
 
-    /** Filter ile gelen status'ı validate; bilinmeyen değerleri 'all' olarak normalize. */
     private static function sanitize_status($status) {
         $allowed = array('all', 'publish', 'draft', 'pending', 'private', 'future', 'trash');
         return in_array($status, $allowed, true) ? $status : 'all';
@@ -65,10 +49,6 @@ class KAF_AI_Content_List {
         return in_array($range, $allowed, true) ? $range : 'all';
     }
 
-    /**
-     * WP_Query oluşturur. _kaf_auto_created=1 marker'lı tüm post'lar.
-     * Sıralama: _kaf_auto_created_at desc (bu post_meta yoksa fallback post_date desc).
-     */
     private function build_query($status, $range, $page) {
         $args = array(
             'post_type'      => 'any',

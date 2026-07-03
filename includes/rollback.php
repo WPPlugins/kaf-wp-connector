@@ -1,12 +1,4 @@
 <?php
-// wp-plugins/kaf-wp-connector/includes/rollback.php
-// KAF Connector — Mutation Rollback handler.
-// Admin tarafından "Geri Al" butonuna tıklandığında: history'den before değerini bul,
-// ilgili post_meta/post field'ı eski değere geri yaz, history entry'sini rolled_back işaretle.
-//
-// NOT: Bu rollback yalnız WP tarafında local mutation'ı geri alır. Backend SeoMutation
-// aynen kalır → bir sonraki KAF crawl'ında tekrar deploy edebilir. Tam entegrasyon için
-// kullanıcıya KAF Panel'de de mutation'ı devre dışı bırakması gerektiğini hint olarak göster.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -73,12 +65,10 @@ class KAF_Rollback {
             wp_send_json_error($applied['error']);
         }
 
-        // History'de mutation'ı işaretle
         $hist[$batch_idx]['pages'][$page_idx]['mutations'][$idx]['rolled_back']    = true;
         $hist[$batch_idx]['pages'][$page_idx]['mutations'][$idx]['rolled_back_at'] = gmdate('c');
         update_option('kaf_mutation_history', wp_json_encode($hist), false);
 
-        // Cache invalidation — Phase 6 ile transient eklenecek
         delete_transient('kaf_history_aggregate');
 
         wp_send_json_success(array(
@@ -88,7 +78,7 @@ class KAF_Rollback {
     }
 
     private function apply_rollback($post_id, $category, $before) {
-        // Post-meta tabanlı kategoriler
+
         $meta_map = array(
             'titles'           => '_kaf_seo_title',
             'descriptions'     => '_kaf_seo_description',
@@ -101,7 +91,6 @@ class KAF_Rollback {
             'image_alts'       => '_wp_attachment_image_alt',
         );
 
-        // SEO plugin mirror'ları (apply-batch yazıyorsa rollback'de de geri al)
         $mirror_map = array(
             'titles' => array('_yoast_wpseo_title', 'rank_math_title', '_aioseo_title'),
             'descriptions' => array('_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description'),
