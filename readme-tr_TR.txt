@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.14
+Stable tag: 1.4.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,10 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.15 =
+* **Yeni — Sunucu gereksinimleri kontrolü:** Panel artık gerekli ve önerilen PHP bileşenlerini (DOM/XML eklentisi gibi) listeler ve sunucunuzda eksik olanları öne çıkarır; uyumluluk sorunlarını erkenden çözebilirsiniz.
+* **İyileştirme:** Opsiyonel bir PHP bileşeni eksik olan sunucularda daha yüksek kararlılık.
 
 = 1.4.14 =
 * **Yeni — Yapay zekâ ve arama motoru botu takibi:** Sitenizi hangi yapay zekâ asistanlarının (ChatGPT, Claude, Perplexity gibi) ve arama motorlarının taradığını, hangi sayfaları ne zaman ziyaret ettiğini görün. Ziyaretler sunucu tarafında sayıldığından, komut dosyası çalıştırmayan tarayıcılar da dahil edilir.

@@ -49,7 +49,7 @@ class KAF_Redirect_List {
             <div class="kaf-history-head">
                 <div>
                     <a href="<?php echo esc_url($back_url); ?>" class="kaf-back">
-                        <span class="dashicons dashicons-arrow-left-alt2"></span> KAF Connector
+                        <span class="dashicons dashicons-arrow-left-alt2"></span> KAF AI SEO
                     </a>
                     <h1>404 → 301 Yönlendirmeler</h1>
                     <p class="kaf-history-sub">

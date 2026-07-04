@@ -139,7 +139,7 @@ class KAF_Headings_Operations {
 	    if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
 	        $html = wp_remote_retrieve_body($response);
 
-	        if (function_exists('libxml_use_internal_errors')) {
+	        if (function_exists('libxml_use_internal_errors') && class_exists('DOMDocument')) {
 
 	            libxml_use_internal_errors(true);
 

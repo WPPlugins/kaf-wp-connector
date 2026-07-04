@@ -59,6 +59,8 @@ class KAF_Health {
                 'redirect_rules_active' => $redirect !== null,
             ),
             'last_batch' => $last_batch,
+            'requirements' => class_exists('KAF_Requirements') ? KAF_Requirements::check() : array(),
+            'requirements_missing' => class_exists('KAF_Requirements') ? KAF_Requirements::missing_required() : array(),
         ), 200);
     }
 

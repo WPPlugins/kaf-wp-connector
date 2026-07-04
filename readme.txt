@@ -4,7 +4,7 @@ Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.14
+Stable tag: 1.4.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,10 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.15 =
+* **New — Server requirements check:** The dashboard now lists the required and recommended PHP components (such as the DOM/XML extension) and highlights anything your server is missing, so you can resolve compatibility issues early.
+* **Improved:** Better reliability on servers that are missing an optional PHP component.
 
 = 1.4.14 =
 * **New — AI & search engine bot tracking:** See which AI assistants (such as ChatGPT, Claude and Perplexity) and search engines crawl your site, which pages they visit, and when. Visits are counted on the server, so even crawlers that don't run scripts are included.

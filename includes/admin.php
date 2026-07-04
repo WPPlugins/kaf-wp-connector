@@ -16,6 +16,7 @@ class KAF_Admin {
         $this->main = $main;
 
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        add_action('admin_head', array($this, 'menu_brand_styles'));
         add_action('wp_ajax_kaf_verify_connection', array($this, 'verify_connection'));
         add_action('wp_ajax_kaf_disconnect', array($this, 'disconnect'));
         add_action('wp_ajax_kaf_upsell_dismiss', array($this, 'upsell_dismiss'));
@@ -41,14 +42,34 @@ class KAF_Admin {
 
     public function add_admin_menu() {
         add_menu_page(
-            'KAF Connector',
-            'KAF Connector',
+            'KAF AI SEO',
+            'KAF AI SEO',
             'manage_options',
             'kaf-connector',
             array($this, 'admin_page'),
-            'dashicons-chart-line',
+            plugins_url('assets/kaf-menu-icon.svg', dirname(__FILE__)),
             58
         );
+    }
+
+    public function menu_brand_styles() {
+        echo '<style id="kaf-menu-brand">'
+            . '#adminmenu #toplevel_page_kaf-connector,'
+            . '#adminmenu #toplevel_page_kaf-connector > a.menu-top,'
+            . '#adminmenu #toplevel_page_kaf-connector.wp-has-current-submenu > a.wp-has-current-submenu,'
+            . '#adminmenu #toplevel_page_kaf-connector > a.current{'
+            . 'background:linear-gradient(90deg,#FF6D33,#F15700)!important;}'
+            . '#adminmenu #toplevel_page_kaf-connector > a.menu-top,'
+            . '#adminmenu #toplevel_page_kaf-connector .wp-menu-name{'
+            . 'color:#fff!important;font-weight:600;}'
+            . '#adminmenu #toplevel_page_kaf-connector .wp-menu-image,'
+            . '#adminmenu #toplevel_page_kaf-connector .wp-menu-image.svg{'
+            . 'opacity:1!important;background-size:20px auto!important;}'
+            . '#adminmenu #toplevel_page_kaf-connector:hover,'
+            . '#adminmenu #toplevel_page_kaf-connector > a.menu-top:hover,'
+            . '#adminmenu #toplevel_page_kaf-connector > a.menu-top:focus{'
+            . 'background:linear-gradient(90deg,#F15700,#FF6D33)!important;color:#fff!important;}'
+            . '</style>';
     }
 
     private function gather_status() {
@@ -184,6 +205,8 @@ class KAF_Admin {
             'connected_days'     => $connected_days,
             'connected_at'       => $connected_at,
             'connection_log'     => $connection_log,
+            'requirements'       => class_exists('KAF_Requirements') ? KAF_Requirements::check() : array(),
+            'requirements_missing' => class_exists('KAF_Requirements') ? KAF_Requirements::missing_required() : array(),
         );
     }
 
@@ -314,7 +337,7 @@ class KAF_Admin {
                         <img src="<?php echo esc_url(plugins_url('assets/kaf-logo.svg', dirname(__FILE__))); ?>" alt="KAF" />
                     </div>
                     <div class="kaf-header-text">
-                        <h1>KAF Connector</h1>
+                        <h1>KAF AI – SEO Automation</h1>
                         <p>Sitendeki SEO sorunlarını KAF AI'ya kalıcı şekilde düzelttir — KAF Panel'le bağlandığında otomatik çalışır.</p>
                     </div>
                 </div>
@@ -653,6 +676,42 @@ class KAF_Admin {
                                 <div class="kaf-kv"><span class="kaf-kv-label">KAF ile geçen süre</span><span><strong><?php echo (int) $s['connected_days']; ?></strong> gün</span></div>
                             <?php endif; ?>
                             <div class="kaf-kv"><span class="kaf-kv-label">Aktif özellik sayısı</span><span class="kaf-count"><?php echo (int) $active_features; ?>&nbsp;/&nbsp;11</span></div>
+
+                            <?php if (!empty($s['requirements'])): ?>
+                                <div class="kaf-req-head">Sunucu Gereksinimleri</div>
+
+                                <?php if (!empty($s['requirements_missing'])): ?>
+                                    <div class="kaf-req-alert">
+                                        <span class="dashicons dashicons-warning"></span>
+                                        <div>
+                                            <strong>Sunucunuzda eksik zorunlu bileşen var.</strong>
+                                            Bazı düzeltmeler çalışmayabilir. Aşağıdaki yönergeyi hostinginize iletin.
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+
+                                <?php foreach ($s['requirements'] as $req):
+                                    $is_ok  = !empty($req['ok']);
+                                    $is_req = ($req['type'] === 'required');
+                                ?>
+                                    <div class="kaf-kv kaf-req-row">
+                                        <span class="kaf-kv-label">
+                                            <?php echo esc_html($req['label']); ?>
+                                            <?php if (!$is_req): ?><em class="kaf-inline-soft">(önerilir)</em><?php endif; ?>
+                                        </span>
+                                        <?php if ($is_ok): ?>
+                                            <span class="kaf-inline-ok"><span class="dashicons dashicons-yes"></span> <?php echo esc_html($req['current']); ?></span>
+                                        <?php else: ?>
+                                            <span class="<?php echo $is_req ? 'kaf-inline-warn' : 'kaf-inline-soft'; ?>">
+                                                <span class="dashicons dashicons-<?php echo $is_req ? 'dismiss' : 'warning'; ?>"></span> <?php echo esc_html($req['current']); ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if (!$is_ok && !empty($req['hint'])): ?>
+                                        <div class="kaf-req-hint"><?php echo esc_html($req['hint']); ?></div>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </div>
                     </div>
 

@@ -1339,6 +1339,8 @@ class KAF_SEO_Repair_Apply {
         $ovr = json_decode($raw, true);
         if (!is_array($ovr)) return $content;
 
+        if (!class_exists('DOMDocument')) return $content;
+
         $prev = libxml_use_internal_errors(true);
         $dom = new DOMDocument();
         $dom->loadHTML('<?xml encoding="UTF-8">' . $content, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
