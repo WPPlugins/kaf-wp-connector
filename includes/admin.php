@@ -16,6 +16,7 @@ class KAF_Admin {
         $this->main = $main;
 
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        add_action('admin_menu', array($this, 'add_menu_critical_badge'), 999);
         add_action('admin_head', array($this, 'menu_brand_styles'));
         add_action('wp_ajax_kaf_verify_connection', array($this, 'verify_connection'));
         add_action('wp_ajax_kaf_disconnect', array($this, 'disconnect'));
@@ -41,15 +42,56 @@ class KAF_Admin {
     }
 
     public function add_admin_menu() {
+        $icon_path = plugin_dir_path(__FILE__) . '../assets/kaf-menu-icon.svg';
+        $icon_svg  = file_exists($icon_path) ? file_get_contents($icon_path) : '';
+        $icon_arg  = $icon_svg
+            ? 'data:image/svg+xml;base64,' . base64_encode($icon_svg)
+            : 'dashicons-chart-line';
         add_menu_page(
             'KAF AI SEO',
             'KAF AI SEO',
             'manage_options',
             'kaf-connector',
             array($this, 'admin_page'),
-            plugins_url('assets/kaf-menu-icon.svg', dirname(__FILE__)),
+            $icon_arg,
             58
         );
+    }
+
+    public function critical_issues() {
+        $out = array();
+        if (!is_ssl()) {
+            $out[] = 'HTTPS yok — sitede güvenli bağlantı (SSL) aktif değil';
+        }
+        if (!get_option('permalink_structure')) {
+            $out[] = 'Permalink "Plain" — SEO uyumlu kalıcı bağlantı yapısı kapalı';
+        }
+        if (class_exists('KAF_Requirements')) {
+            foreach (KAF_Requirements::missing_required() as $m) {
+                $out[] = $m['label'] . ' eksik — bu bileşen olmadan bazı düzeltmeler çalışmaz';
+            }
+        }
+        return $out;
+    }
+
+    public function add_menu_critical_badge() {
+        if (empty(get_option('kaf_connection_code'))) {
+            return;
+        }
+        $n = count($this->critical_issues());
+        if ($n < 1) {
+            return;
+        }
+        global $menu;
+        if (!is_array($menu)) {
+            return;
+        }
+        foreach ($menu as $i => $item) {
+            if (isset($item[2]) && $item[2] === 'kaf-connector') {
+                $menu[$i][0] .= ' <span class="awaiting-mod kaf-menu-crit"><span class="pending-count">' . (int) $n . '</span></span>';
+                break;
+            }
+        }
     }
 
     public function menu_brand_styles() {
@@ -64,11 +106,14 @@ class KAF_Admin {
             . 'color:#fff!important;font-weight:600;}'
             . '#adminmenu #toplevel_page_kaf-connector .wp-menu-image,'
             . '#adminmenu #toplevel_page_kaf-connector .wp-menu-image.svg{'
-            . 'opacity:1!important;background-size:20px auto!important;}'
+            . 'opacity:1!important;background-size:20px auto!important;background-position:center!important;}'
             . '#adminmenu #toplevel_page_kaf-connector:hover,'
             . '#adminmenu #toplevel_page_kaf-connector > a.menu-top:hover,'
             . '#adminmenu #toplevel_page_kaf-connector > a.menu-top:focus{'
             . 'background:linear-gradient(90deg,#F15700,#FF6D33)!important;color:#fff!important;}'
+            . '#adminmenu #toplevel_page_kaf-connector .kaf-menu-crit,'
+            . '#adminmenu #toplevel_page_kaf-connector .kaf-menu-crit .pending-count{'
+            . 'background:#fff!important;color:#d63638!important;box-shadow:none!important;font-weight:700;}'
             . '</style>';
     }
 
@@ -309,6 +354,32 @@ class KAF_Admin {
         return $meta;
     }
 
+    private function get_dashboard_stats() {
+        $code = get_option($this->main->option_name);
+        if (empty($code)) {
+            return null;
+        }
+        $cached = get_transient('kaf_dashboard_stats');
+        if (is_array($cached)) {
+            return empty($cached['ok']) ? null : $cached;
+        }
+        $resp = wp_remote_get('https://kaf.simur.org/api/wordpress/wordpress/plugin/dashboard-stats', array(
+            'headers' => array('X-KAF-Auth' => $code),
+            'timeout' => 8,
+        ));
+        if (is_wp_error($resp) || wp_remote_retrieve_response_code($resp) !== 200) {
+            set_transient('kaf_dashboard_stats', array('ok' => false), 10 * MINUTE_IN_SECONDS);
+            return null;
+        }
+        $body = json_decode(wp_remote_retrieve_body($resp), true);
+        if (!is_array($body) || empty($body['ok'])) {
+            set_transient('kaf_dashboard_stats', array('ok' => false), 10 * MINUTE_IN_SECONDS);
+            return null;
+        }
+        set_transient('kaf_dashboard_stats', $body, HOUR_IN_SECONDS);
+        return $body;
+    }
+
     public function admin_page() {
         $connection_code = get_option($this->main->option_name);
         $is_connected    = !empty($connection_code);
@@ -389,6 +460,7 @@ class KAF_Admin {
                 $repair_on    = isset($s['repair_state']['enabled']) ? (bool) $s['repair_state']['enabled'] : null;
 
                 $acct         = $this->get_account_meta();
+                $dash         = $this->get_dashboard_stats();
                 $asb          = ($acct && !empty($acct['autoSeoBlog'])) ? $acct['autoSeoBlog'] : null;
                 $asb_on       = is_array($asb) ? !empty($asb['enabled']) : null;
                 $asb_mode     = $this->auto_seo_blog_label($asb);
@@ -399,76 +471,96 @@ class KAF_Admin {
                     : 'https://kaf.simur.org';
                 ?>
 
-                <?php if ($total_fixes > 0): ?>
-                    <div class="kaf-hero">
-                        <div class="kaf-hero-bg" aria-hidden="true"></div>
-                        <div class="kaf-hero-content">
-                            <div class="kaf-hero-badge">
-                                <span class="dashicons dashicons-superhero"></span> KAF AI raporu
+                <?php if ($dash && !empty($dash['liveFix']) && (int) $dash['liveFix']['totalFixCount'] > 0):
+                    $lf      = $dash['liveFix'];
+                    $sc      = isset($dash['score']) && is_array($dash['score']) ? $dash['score'] : array();
+                    $verb    = !empty($dash['fixVerb']) ? $dash['fixVerb'] : 'düzeltildi';
+                    $mlbl    = !empty($dash['modeLabel']) ? $dash['modeLabel'] : '';
+                    $prog    = isset($lf['progress']) && is_array($lf['progress']) ? $lf['progress'] : array();
+                    $rules   = isset($lf['topRules']) && is_array($lf['topRules']) ? $lf['topRules'] : array();
+                    $more    = (int) (isset($lf['moreRulesCount']) ? $lf['moreRulesCount'] : 0);
+                    $moreFix = (int) (isset($lf['moreRulesFixes']) ? $lf['moreRulesFixes'] : 0);
+                    $score_val = isset($sc['displayScore']) ? max(0, min(100, (int) $sc['displayScore'])) : null;
+                    $grade_hex = !empty($sc['gradeHex']) ? $sc['gradeHex'] : '#f59e0b';
+                    $prog_len  = $score_val !== null ? round(236 * $score_val / 100, 1) : 0;
+                ?>
+                <div class="kaf-livefix-row">
+                    <div class="kaf-card kaf-livefix">
+                        <div class="kaf-livefix-icon"><span class="dashicons dashicons-yes"></span></div>
+                        <div class="kaf-livefix-body">
+                            <div class="kaf-livefix-head">
+                                <h3>KAF Canlı Düzeltme</h3>
+                                <?php if ($mlbl): ?><span class="kaf-livefix-mode"><?php echo esc_html(mb_strtoupper($mlbl, 'UTF-8')); ?></span><?php endif; ?>
                             </div>
-                            <h2 class="kaf-hero-title">
-                                Manuel yapsaydın
-                                <strong><?php echo esc_html(KAF_History::format_duration($total_mins)); ?></strong>
-                                harcardın.
-                            </h2>
-                            <p class="kaf-hero-sub">
-                                KAF AI bu siteye <strong><?php echo (int) $total_fixes; ?></strong> SEO düzeltmesi uyguladı —
-                                <strong><?php echo (int) $total_pages; ?></strong> ayrı sayfada.
+                            <p class="kaf-livefix-desc">
+                                Sitenin <strong><?php echo (int) $lf['totalUrls']; ?></strong> sayfasında toplam
+                                <strong><?php echo (int) $lf['totalFixCount']; ?></strong> SEO hatası KAF tarafından
+                                canlıda <?php echo esc_html($verb); ?> — arama motorları (Google dahil) düzeltilmiş halini görüyor.
                             </p>
-                            <div class="kaf-hero-stats">
-                                <div class="kaf-hero-stat">
-                                    <div class="kaf-hero-stat-num"><?php echo (int) $total_fixes; ?></div>
-                                    <div class="kaf-hero-stat-label">Toplam düzeltme</div>
+                            <?php if (!empty($rules)): ?>
+                                <div class="kaf-livefix-chips">
+                                    <?php foreach ($rules as $r): ?>
+                                        <span class="kaf-chip"><span class="dashicons dashicons-yes"></span> <?php echo esc_html($r['title']); ?> <span class="kaf-chip-n">× <?php echo (int) $r['count']; ?></span></span>
+                                    <?php endforeach; ?>
+                                    <?php if ($more > 0): ?>
+                                        <span class="kaf-chip-more">+<?php echo $more; ?> kural daha (<?php echo $moreFix; ?> düzeltme)</span>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="kaf-hero-stat">
-                                    <div class="kaf-hero-stat-num"><?php echo (int) $total_pages; ?></div>
-                                    <div class="kaf-hero-stat-label">Düzeltilen sayfa</div>
+                            <?php endif; ?>
+                            <?php if (!empty($prog['visible'])): ?>
+                                <div class="kaf-livefix-prog-label">
+                                    <span>Otomatik düzeltme ilerlemesi</span>
+                                    <span class="kaf-livefix-prog-val"><?php echo (int) $prog['done']; ?> / <?php echo (int) $prog['total']; ?> sayfa · %<?php echo (int) $prog['pct']; ?></span>
                                 </div>
-                                <div class="kaf-hero-stat">
-                                    <div class="kaf-hero-stat-num"><?php echo (int) $agg['total_batches']; ?></div>
-                                    <div class="kaf-hero-stat-label">Çalıştırma sayısı</div>
-                                </div>
+                                <div class="kaf-livefix-prog-track"><div class="kaf-livefix-prog-fill" style="width: <?php echo (int) $prog['pct']; ?>%"></div></div>
+                            <?php endif; ?>
+                            <?php if (!empty($lf['today']) && (int) $lf['today']['pages'] > 0): ?>
+                                <div class="kaf-livefix-today">Bugün <strong><?php echo (int) $lf['today']['pages']; ?> sayfa</strong> · <?php echo (int) $lf['today']['fixes']; ?> hata <?php echo esc_html($verb); ?></div>
+                            <?php endif; ?>
+                            <div class="kaf-livefix-foot">
+                                <?php if (!empty($lf['savedText'])): ?>
+                                    <span><span class="dashicons dashicons-clock"></span> KAF seni <strong><?php echo esc_html($lf['savedText']); ?></strong> manuel işten kurtardı</span>
+                                <?php else: ?><span></span><?php endif; ?>
+                                <a href="<?php echo esc_url($history_url); ?>">Düzeltme Geçmişi →</a>
                             </div>
-                            <a class="kaf-btn kaf-btn-primary kaf-hero-cta" href="<?php echo esc_url($history_url); ?>">
-                                <span class="dashicons dashicons-list-view"></span> Tüm Geçmişi Gör
-                            </a>
                         </div>
                     </div>
 
+                    <?php if ($score_val !== null): ?>
+                    <div class="kaf-card kaf-scorecard">
+                        <div class="kaf-card-head"><h3><span class="dashicons dashicons-chart-area"></span> SEO Skoru</h3></div>
+                        <div class="kaf-scorecard-body">
+                            <div class="kaf-gauge">
+                                <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
+                                    <circle cx="60" cy="60" r="52" fill="none" stroke="#f3f4f6" stroke-width="11" stroke-dasharray="236 400" stroke-linecap="round" transform="rotate(140 60 60)"/>
+                                    <circle cx="60" cy="60" r="52" fill="none" stroke="<?php echo esc_attr($grade_hex); ?>" stroke-width="11" stroke-dasharray="<?php echo esc_attr($prog_len); ?> 400" stroke-linecap="round" transform="rotate(140 60 60)"/>
+                                </svg>
+                                <div class="kaf-gauge-center">
+                                    <span class="kaf-gauge-num" style="color: <?php echo esc_attr($grade_hex); ?>"><?php echo $score_val; ?></span>
+                                    <span class="kaf-gauge-max">/ 100</span>
+                                </div>
+                            </div>
+                            <?php if (!empty($sc['gradeLabel'])): ?><div class="kaf-scorecard-grade"><?php echo esc_html($sc['gradeLabel']); ?></div><?php endif; ?>
+                            <div class="kaf-scorecard-sub">Optimizasyonlarla daha iyi sonuçlar alınabilir.</div>
+                            <div class="kaf-scorecard-pills">
+                                <?php if (!empty($sc['hasCoverage'])): ?>
+                                    <span class="kaf-chip kaf-chip-live"><span class="kaf-dot-live"></span> KAF WP Plugin aktif · <?php echo (int) $lf['totalFixCount']; ?> hata <?php echo esc_html($verb); ?></span>
+                                <?php endif; ?>
+                                <?php if (isset($sc['rawScore'])): ?><span class="kaf-scorecard-raw">Altyapı: <?php echo (int) $sc['rawScore']; ?></span><?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($total_fixes > 0): ?>
                     <?php
                     $top_cat_max = !empty($s['top_categories']) ? max($s['top_categories']) : 1;
                     $act_max     = !empty($s['activity_7d']) ? max($s['activity_7d']) : 0;
                     $act_total   = array_sum($s['activity_7d']);
                     ?>
                     <div class="kaf-impact-grid">
-
-                        <div class="kaf-card kaf-impact-card">
-                            <div class="kaf-card-head">
-                                <h3><span class="dashicons dashicons-chart-bar"></span> Düzeltme Türleri</h3>
-                                <span class="kaf-impact-meta"><?php echo count($s['top_categories']); ?> kategori</span>
-                            </div>
-                            <div class="kaf-card-body">
-                                <?php if (!empty($s['top_categories'])): ?>
-                                    <div class="kaf-bars">
-                                        <?php foreach ($s['top_categories'] as $cat => $count):
-                                            $w = $top_cat_max > 0 ? ($count / $top_cat_max) * 100 : 0;
-                                        ?>
-                                            <div class="kaf-bar-row">
-                                                <div class="kaf-bar-label">
-                                                    <a href="<?php echo esc_url($history_url . '&view=category&cat=' . urlencode($cat)); ?>"><?php echo esc_html(KAF_History::category_label($cat)); ?></a>
-                                                </div>
-                                                <div class="kaf-bar-track">
-                                                    <div class="kaf-bar-fill" style="width: <?php echo (float) $w; ?>%"></div>
-                                                </div>
-                                                <div class="kaf-bar-count"><?php echo (int) $count; ?></div>
-                                            </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                <?php else: ?>
-                                    <p class="kaf-empty">Henüz veri yok.</p>
-                                <?php endif; ?>
-                            </div>
-                        </div>
 
                         <div class="kaf-card kaf-impact-card">
                             <div class="kaf-card-head">
@@ -605,7 +697,7 @@ class KAF_Admin {
                             <div class="kaf-actions">
                                 <a class="kaf-btn kaf-btn-primary" href="<?php echo esc_url($kaf_deeplink); ?>" target="_blank" rel="noopener">
                                     <span class="dashicons dashicons-external"></span>
-                                    <?php echo !empty($kaf_project_id) ? 'Bu Projeyi KAF Panel\'de Aç' : 'KAF Panel\'i Aç'; ?>
+                                    <?php echo !empty($kaf_project_id) ? 'KAF Panel\'de Aç' : 'KAF Panel\'i Aç'; ?>
                                 </a>
                                 <button type="button" class="kaf-btn kaf-btn-ghost-danger" id="kaf-disconnect">
                                     <span class="dashicons dashicons-no-alt"></span> Bağlantıyı Kes
@@ -630,11 +722,27 @@ class KAF_Admin {
                         </div>
                     </div>
 
+                    <?php
+                        $critical_list  = $this->critical_issues();
+                        $critical_count = count($critical_list);
+                    ?>
                     <div class="kaf-card kaf-card-system">
                         <div class="kaf-card-head">
-                            <h3><span class="dashicons dashicons-info-outline"></span> Sistem & Uyumluluk</h3>
+                            <h3><span class="dashicons dashicons-info-outline"></span> Sistem & Uyumluluk<?php if ($critical_count > 0): ?> <span class="kaf-crit-badge"><?php echo (int) $critical_count; ?> kritik</span><?php endif; ?></h3>
                         </div>
                         <div class="kaf-card-body">
+                            <?php if ($critical_count > 0): ?>
+                                <div class="kaf-req-alert kaf-crit-alert">
+                                    <span class="dashicons dashicons-warning"></span>
+                                    <div>
+                                        <strong><?php echo (int) $critical_count; ?> kritik sorun — bunlar düzeltilmeli.</strong>
+                                        Giderilene kadar bazı SEO düzeltmeleri çalışmayabilir.
+                                        <ul class="kaf-crit-list">
+                                            <?php foreach ($critical_list as $c): ?><li><?php echo esc_html($c); ?></li><?php endforeach; ?>
+                                        </ul>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                             <div class="kaf-kv"><span class="kaf-kv-label">Plugin sürümü</span><span>v<?php echo esc_html($s['plugin_version']); ?></span></div>
                             <div class="kaf-kv"><span class="kaf-kv-label">WordPress / PHP</span><span><?php echo esc_html($s['wp_version']); ?> · PHP <?php echo esc_html($s['php_version']); ?></span></div>
                             <?php if (!empty($s['theme_name'])): ?>
@@ -645,7 +753,7 @@ class KAF_Admin {
                                 <?php if ($s['is_ssl']): ?>
                                     <span class="kaf-inline-ok"><span class="dashicons dashicons-shield"></span> aktif</span>
                                 <?php else: ?>
-                                    <span class="kaf-inline-warn"><span class="dashicons dashicons-warning"></span> yok</span>
+                                    <span class="kaf-inline-error"><span class="dashicons dashicons-warning"></span> yok</span>
                                 <?php endif; ?>
                             </div>
                             <div class="kaf-kv">
@@ -653,7 +761,7 @@ class KAF_Admin {
                                 <?php if (!empty($s['permalink_structure'])): ?>
                                     <span class="kaf-inline-ok"><span class="dashicons dashicons-yes"></span> SEO uyumlu</span>
                                 <?php else: ?>
-                                    <span class="kaf-inline-warn"><span class="dashicons dashicons-warning"></span> "Plain" — Ayarlar → Kalıcı Bağlantılar</span>
+                                    <span class="kaf-inline-error"><span class="dashicons dashicons-warning"></span> "Plain" — Ayarlar → Kalıcı Bağlantılar</span>
                                 <?php endif; ?>
                             </div>
                             <div class="kaf-kv">
@@ -677,40 +785,47 @@ class KAF_Admin {
                             <?php endif; ?>
                             <div class="kaf-kv"><span class="kaf-kv-label">Aktif özellik sayısı</span><span class="kaf-count"><?php echo (int) $active_features; ?>&nbsp;/&nbsp;11</span></div>
 
-                            <?php if (!empty($s['requirements'])): ?>
-                                <div class="kaf-req-head">Sunucu Gereksinimleri</div>
-
-                                <?php if (!empty($s['requirements_missing'])): ?>
-                                    <div class="kaf-req-alert">
-                                        <span class="dashicons dashicons-warning"></span>
-                                        <div>
-                                            <strong>Sunucunuzda eksik zorunlu bileşen var.</strong>
-                                            Bazı düzeltmeler çalışmayabilir. Aşağıdaki yönergeyi hostinginize iletin.
-                                        </div>
-                                    </div>
-                                <?php endif; ?>
-
-                                <?php foreach ($s['requirements'] as $req):
-                                    $is_ok  = !empty($req['ok']);
-                                    $is_req = ($req['type'] === 'required');
-                                ?>
-                                    <div class="kaf-kv kaf-req-row">
-                                        <span class="kaf-kv-label">
-                                            <?php echo esc_html($req['label']); ?>
-                                            <?php if (!$is_req): ?><em class="kaf-inline-soft">(önerilir)</em><?php endif; ?>
-                                        </span>
-                                        <?php if ($is_ok): ?>
-                                            <span class="kaf-inline-ok"><span class="dashicons dashicons-yes"></span> <?php echo esc_html($req['current']); ?></span>
+                            <?php if (!empty($s['requirements'])):
+                                $req_total = count($s['requirements']);
+                                $req_ok    = 0;
+                                foreach ($s['requirements'] as $r) { if (!empty($r['ok'])) { $req_ok++; } }
+                                $all_req_ok = ($req_ok === $req_total);
+                            ?>
+                                <details class="kaf-req-details"<?php echo $all_req_ok ? '' : ' open'; ?>>
+                                    <summary class="kaf-req-summary">
+                                        <?php if ($all_req_ok): ?>
+                                            <span class="kaf-inline-ok"><span class="dashicons dashicons-yes"></span> Sunucu gereksinimleri karşılandı</span>
+                                            <em class="kaf-inline-soft"><?php echo (int) $req_ok; ?>/<?php echo (int) $req_total; ?></em>
                                         <?php else: ?>
-                                            <span class="<?php echo $is_req ? 'kaf-inline-warn' : 'kaf-inline-soft'; ?>">
-                                                <span class="dashicons dashicons-<?php echo $is_req ? 'dismiss' : 'warning'; ?>"></span> <?php echo esc_html($req['current']); ?>
-                                            </span>
+                                            <span class="kaf-req-summary-label">Sunucu Gereksinimleri</span>
+                                            <span class="kaf-inline-error"><?php echo (int) ($req_total - $req_ok); ?> eksik</span>
                                         <?php endif; ?>
+                                        <span class="kaf-req-chevron dashicons dashicons-arrow-down-alt2"></span>
+                                    </summary>
+                                    <div class="kaf-req-body">
+                                        <?php foreach ($s['requirements'] as $req):
+                                            $is_ok  = !empty($req['ok']);
+                                            $is_req = ($req['type'] === 'required');
+                                        ?>
+                                            <div class="kaf-kv kaf-req-row">
+                                                <span class="kaf-kv-label">
+                                                    <?php echo esc_html($req['label']); ?>
+                                                    <?php if (!$is_req): ?><em class="kaf-inline-soft">(önerilir)</em><?php endif; ?>
+                                                </span>
+                                                <?php if ($is_ok): ?>
+                                                    <span class="kaf-inline-ok"><span class="dashicons dashicons-yes"></span> <?php echo esc_html($req['current']); ?></span>
+                                                <?php else: ?>
+                                                    <span class="<?php echo $is_req ? 'kaf-inline-error' : 'kaf-inline-warn'; ?>">
+                                                        <span class="dashicons dashicons-<?php echo $is_req ? 'dismiss' : 'warning'; ?>"></span> <?php echo esc_html($req['current']); ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php if (!$is_ok && !empty($req['hint'])): ?>
+                                                <div class="kaf-req-hint"><?php echo esc_html($req['hint']); ?></div>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
                                     </div>
-                                    <?php if (!$is_ok && !empty($req['hint'])): ?>
-                                        <div class="kaf-req-hint"><?php echo esc_html($req['hint']); ?></div>
-                                    <?php endif; ?>
-                                <?php endforeach; ?>
+                                </details>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -981,6 +1096,7 @@ class KAF_Admin {
             update_option($this->main->option_name, $code);
             update_option('kaf_connected_at', gmdate('c'));
             delete_transient('kaf_account_meta');
+            delete_transient('kaf_dashboard_stats');
             $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
 
             if (function_exists('kaf_self_enable_auto_update')) {
@@ -1016,6 +1132,7 @@ class KAF_Admin {
         delete_option($this->main->option_name);
         delete_option('kaf_connected_at');
         delete_transient('kaf_account_meta');
+        delete_transient('kaf_dashboard_stats');
         $this->append_connection_log('disconnected', 'Bağlantı kesildi.');
         wp_send_json_success();
     }

@@ -1038,6 +1038,16 @@ class KAF_SEO_Repair_Apply {
         if (!isset($rules['custom']) || !is_array($rules['custom'])) $rules['custom'] = array();
         foreach ($rows as $row) {
 
+            if (!empty($row['from']) && !empty($row['remove'])) {
+                $from = '/' . ltrim(sanitize_text_field($row['from']), '/');
+                $before = count($rules['custom']);
+                $rules['custom'] = array_values(array_filter($rules['custom'], function ($c) use ($from) {
+                    return !(isset($c['from']) && rtrim($c['from'], '/') === rtrim($from, '/'));
+                }));
+                if (count($rules['custom']) !== $before) $applied++;
+                continue;
+            }
+
             if (!empty($row['from']) && !empty($row['to'])) {
                 $from = '/' . ltrim(sanitize_text_field($row['from']), '/');
                 $to = sanitize_text_field($row['to']);
