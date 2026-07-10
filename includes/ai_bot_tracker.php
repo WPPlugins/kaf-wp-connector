@@ -52,8 +52,19 @@ class KAF_AI_Bot_Tracker {
         $this->pending[] = array(
             'url' => substr($uri, 0, 512),
             'ua'  => substr($ua, 0, 512),
+            'ip'  => $this->client_ip(),
             'ts'  => round(microtime(true) * 1000),
         );
+    }
+
+    private function client_ip() {
+        foreach (array('HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR') as $k) {
+            if (!empty($_SERVER[$k])) {
+                $ip = trim((string) $_SERVER[$k]);
+                if (filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
+            }
+        }
+        return '';
     }
 
     private function matches($ua) {
