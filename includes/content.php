@@ -26,6 +26,8 @@ class KAF_Content {
         add_filter('document_title_parts', array($this, 'filter_document_title_parts'), 999);
         add_filter('wp_title', array($this, 'filter_wp_title'), 999, 3);
 
+        add_filter('pre_get_document_title', array($this, 'aioseo_title_delivery'), 100000);
+
         require_once plugin_dir_path(__FILE__) . 'content/post_operations.php';
         require_once plugin_dir_path(__FILE__) . 'content/category_operations.php';
         require_once plugin_dir_path(__FILE__) . 'content/meta_operations.php';
@@ -36,6 +38,18 @@ class KAF_Content {
         $this->meta_operations = new KAF_Meta_Operations($this->main);
         $this->headings_operations = KAF_Headings_Operations::get_instance($this->main);
 
+    }
+
+    public function aioseo_title_delivery($title) {
+        if (self::active_seo_framework() !== 'aioseo' || !is_singular()) {
+            return $title;
+        }
+        global $post;
+        if (!$post) {
+            return $title;
+        }
+        $kaf = get_post_meta($post->ID, '_kaf_seo_title', true);
+        return ($kaf !== '' && $kaf !== null) ? $kaf : $title;
     }
 
     public function add_meta_tags() {
