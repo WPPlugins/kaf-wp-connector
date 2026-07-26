@@ -46,6 +46,10 @@ class KAF_Content {
         }
 
         if (!is_singular() && !is_home() && !is_front_page()) {
+            $url_desc = self::get_url_map_value('_kaf_url_descriptions');
+            if ($url_desc !== '') {
+                echo '<meta name="description" content="' . esc_attr($url_desc) . '" />' . "\n";
+            }
             return;
         }
 
@@ -57,7 +61,8 @@ class KAF_Content {
                 $post_id = $page_on_front;
             } else {
 
-                $description = get_bloginfo('description');
+                $url_desc = self::get_url_map_value('_kaf_url_descriptions');
+                $description = $url_desc !== '' ? $url_desc : get_bloginfo('description');
                 if (!empty($description)) {
                     echo '<meta name="description" content="' . esc_attr($description) . '" />' . "\n";
                 }
@@ -80,12 +85,16 @@ class KAF_Content {
         return $path === '' ? '/' : $path;
     }
 
-    private function get_url_title() {
+    public static function get_url_map_value($option_key) {
         $req = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
         $path = self::normalize_kaf_path($req);
-        $map = get_option('_kaf_url_titles');
+        $map = get_option($option_key);
         if (!is_array($map) || empty($map) || !isset($map[$path])) { return ''; }
         return (string) $map[$path];
+    }
+
+    private function get_url_title() {
+        return self::get_url_map_value('_kaf_url_titles');
     }
 
     public function filter_document_title($title) {
