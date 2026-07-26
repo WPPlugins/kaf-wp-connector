@@ -7,6 +7,14 @@ if (!defined('ABSPATH')) {
 class KAF_Content {
     private $main;
 
+    public static function active_seo_framework() {
+        if (defined('WPSEO_VERSION')) return 'yoast';
+        if (defined('RANK_MATH_VERSION') || class_exists('RankMath')) return 'rankmath';
+        if (defined('AIOSEO_VERSION') || class_exists('AIOSEO\Plugin\Common\Main')) return 'aioseo';
+        if (defined('SEOPRESS_VERSION')) return 'seopress';
+        return null;
+    }
+
     public function __construct($main) {
         $this->main = $main;
 
@@ -32,6 +40,10 @@ class KAF_Content {
 
     public function add_meta_tags() {
         global $post;
+
+        if (self::active_seo_framework()) {
+            return;
+        }
 
         if (!is_singular() && !is_home() && !is_front_page()) {
             return;
@@ -79,6 +91,10 @@ class KAF_Content {
     public function filter_document_title($title) {
         global $post;
 
+        if (self::active_seo_framework()) {
+            return $title;
+        }
+
         $url_title = $this->get_url_title();
         if ($url_title !== '') { return $url_title; }
 
@@ -113,6 +129,10 @@ class KAF_Content {
 
     public function filter_document_title_parts($title_parts) {
         global $post;
+
+        if (self::active_seo_framework()) {
+            return $title_parts;
+        }
 
         $url_title = $this->get_url_title();
         if ($url_title !== '') {
@@ -157,6 +177,10 @@ class KAF_Content {
 
     public function filter_wp_title($title, $sep, $seplocation) {
         global $post;
+
+        if (self::active_seo_framework()) {
+            return $title;
+        }
 
         $url_title = $this->get_url_title();
         if ($url_title !== '') { return $url_title; }

@@ -12,10 +12,7 @@ class KAF_Sitemap {
     }
 
     private function detect_active_seo_plugin() {
-        if (defined('WPSEO_VERSION')) return 'yoast';
-        if (defined('RANK_MATH_VERSION') || class_exists('RankMath')) return 'rankmath';
-        if (class_exists('AIOSEO\Plugin\Common\Main')) return 'aioseo';
-        return null;
+        return KAF_Content::active_seo_framework();
     }
 
     public function generate_sitemap($request) {

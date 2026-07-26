@@ -129,6 +129,7 @@ class KAF_SEO_Repair_Apply {
     }
 
     public function maybe_remove_core_canonical() {
+        if (KAF_Content::active_seo_framework()) return;
         if (!is_singular()) return;
         global $post;
         if (!$post) return;
@@ -560,6 +561,7 @@ class KAF_SEO_Repair_Apply {
                 update_post_meta($post_id, '_yoast_wpseo_title', $value);
                 update_post_meta($post_id, 'rank_math_title', $value);
                 update_post_meta($post_id, '_aioseo_title', $value);
+                update_post_meta($post_id, '_seopress_titles_title', $value);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -585,6 +587,7 @@ class KAF_SEO_Repair_Apply {
             update_post_meta($post_id, '_yoast_wpseo_metadesc', $value);
             update_post_meta($post_id, 'rank_math_description', $value);
             update_post_meta($post_id, '_aioseo_description', $value);
+            update_post_meta($post_id, '_seopress_titles_desc', $value);
             return true;
         });
     }
@@ -1276,23 +1279,25 @@ class KAF_SEO_Repair_Apply {
         if (!$post) return;
         $post_id = $post->ID;
 
+        $seo_framework = KAF_Content::active_seo_framework();
+
         $og_title = get_post_meta($post_id, '_kaf_og_title', true);
-        if (!empty($og_title)) {
+        if (!$seo_framework && !empty($og_title)) {
             echo '<meta property="og:title" content="' . esc_attr($og_title) . '" />' . "\n";
         }
 
         $og_desc = get_post_meta($post_id, '_kaf_og_description', true);
-        if (!empty($og_desc)) {
+        if (!$seo_framework && !empty($og_desc)) {
             echo '<meta property="og:description" content="' . esc_attr($og_desc) . '" />' . "\n";
         }
 
         $canonical = get_post_meta($post_id, '_kaf_canonical', true);
-        if (!empty($canonical)) {
+        if (!$seo_framework && !empty($canonical)) {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
         }
 
         $schema = get_post_meta($post_id, '_kaf_schema_jsonld', true);
-        if (!empty($schema) && json_decode($schema) !== null) {
+        if (!$seo_framework && !empty($schema) && json_decode($schema) !== null) {
             echo '<script type="application/ld+json">' . $schema . '</script>' . "\n";
         }
 
@@ -1311,7 +1316,7 @@ class KAF_SEO_Repair_Apply {
         }
 
         $hreflang_self = get_post_meta($post_id, '_kaf_hreflang_self', true);
-        if (is_array($hreflang_self) && !empty($hreflang_self)) {
+        if (!$seo_framework && is_array($hreflang_self) && !empty($hreflang_self)) {
             foreach ($hreflang_self as $entry) {
                 if (empty($entry['hreflang']) || empty($entry['href'])) continue;
                 printf('<link rel="alternate" hreflang="%s" href="%s" />' . "\n",
@@ -1320,7 +1325,7 @@ class KAF_SEO_Repair_Apply {
         }
 
         $business = get_post_meta($post_id, '_kaf_business_info', true);
-        if (is_array($business) && !empty($business)) {
+        if (!$seo_framework && is_array($business) && !empty($business)) {
             $schema = array('@context' => 'https://schema.org', '@type' => 'Organization');
             if (!empty($business['name'])) $schema['name'] = $business['name'];
             if (!empty($business['url']))  $schema['url'] = $business['url'];
