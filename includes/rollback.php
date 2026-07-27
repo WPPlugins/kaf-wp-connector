@@ -91,18 +91,11 @@ class KAF_Rollback {
             'image_alts'       => '_wp_attachment_image_alt',
         );
 
-        $mirror_map = array(
-            'titles' => array('_yoast_wpseo_title', 'rank_math_title', '_aioseo_title'),
-            'descriptions' => array('_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description'),
-        );
-
         if (isset($meta_map[$category])) {
             $key = $meta_map[$category];
             $this->write_or_clear_meta($post_id, $key, $before);
-            if (isset($mirror_map[$category])) {
-                foreach ($mirror_map[$category] as $mirror_key) {
-                    $this->write_or_clear_meta($post_id, $mirror_key, $before);
-                }
+            foreach (KAF_Content::seo_framework_mirror_fields($category) as $mirror_key) {
+                $this->write_or_clear_meta($post_id, $mirror_key, $before);
             }
             return array('ok' => true);
         }

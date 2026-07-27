@@ -7,12 +7,80 @@ if (!defined('ABSPATH')) {
 class KAF_Content {
     private $main;
 
+    public static function aioseo_model_field($category) {
+        $map = array(
+            'descriptions'    => 'description',
+            'titles'          => 'title',
+            'canonicals'      => 'canonical_url',
+            'og_titles'       => 'og_title',
+            'og_descriptions' => 'og_description',
+        );
+        return isset($map[$category]) ? $map[$category] : '';
+    }
+
+    public static function seo_framework_array_filters($category) {
+        $map = array(
+            'og_titles'       => array('aioseo_facebook_tags' => 'og:title'),
+            'og_descriptions' => array('aioseo_facebook_tags' => 'og:description'),
+        );
+        return isset($map[$category]) ? $map[$category] : array();
+    }
+
+    public static function seo_framework_filters($category) {
+        $map = array(
+            'canonicals' => array(
+                'wpseo_canonical', 'rank_math/frontend/canonical',
+                'aioseo_canonical_url', 'seopress_titles_canonical',
+            ),
+            'og_titles' => array(
+                'wpseo_opengraph_title', 'rank_math/opengraph/facebook/og_title',
+                'seopress_social_og_title',
+            ),
+            'og_descriptions' => array(
+                'wpseo_opengraph_desc', 'rank_math/opengraph/facebook/og_description',
+                'seopress_social_og_desc',
+            ),
+            'descriptions' => array(
+                'wpseo_metadesc', 'rank_math/frontend/description',
+                'aioseo_description', 'seopress_titles_desc',
+            ),
+        );
+        return isset($map[$category]) ? $map[$category] : array();
+    }
+
+    public static function seo_framework_mirror_fields($category) {
+        $map = array(
+            'titles'           => array('_yoast_wpseo_title', 'rank_math_title', ),
+            'descriptions'     => array('_yoast_wpseo_metadesc', 'rank_math_description', '_seopress_titles_desc'),
+            'canonicals'       => array('_yoast_wpseo_canonical', 'rank_math_canonical_url', '_seopress_robots_canonical'),
+            'og_titles'        => array('_yoast_wpseo_opengraph-title', 'rank_math_facebook_title', '_seopress_social_fb_title'),
+            'og_descriptions'  => array('_yoast_wpseo_opengraph-description', 'rank_math_facebook_description', '_seopress_social_fb_desc'),
+        );
+        return isset($map[$category]) ? $map[$category] : array();
+    }
+
     public static function active_seo_framework() {
-        if (defined('WPSEO_VERSION')) return 'yoast';
-        if (defined('RANK_MATH_VERSION') || class_exists('RankMath')) return 'rankmath';
-        if (defined('AIOSEO_VERSION') || class_exists('AIOSEO\Plugin\Common\Main')) return 'aioseo';
-        if (defined('SEOPRESS_VERSION')) return 'seopress';
-        return null;
+        $info = self::seo_framework_info();
+        return $info['slug'];
+    }
+
+    public static function seo_framework_info() {
+        $candidates = array(
+            'yoast'    => array('const' => 'WPSEO_VERSION',    'class' => null,                              'pro' => 'WPSEO_PREMIUM_VERSION'),
+            'rankmath' => array('const' => 'RANK_MATH_VERSION', 'class' => 'RankMath',                        'pro' => 'RANK_MATH_PRO_VERSION'),
+            'aioseo'   => array('const' => 'AIOSEO_VERSION',    'class' => 'AIOSEO\Plugin\Common\Main',     'pro' => 'AIOSEO_PRO_VERSION'),
+            'seopress' => array('const' => 'SEOPRESS_VERSION',  'class' => null,                              'pro' => 'SEOPRESS_PRO_VERSION'),
+        );
+        foreach ($candidates as $slug => $c) {
+            $found = defined($c['const']) || ($c['class'] && class_exists($c['class']));
+            if (!$found) continue;
+            return array(
+                'slug'    => $slug,
+                'version' => defined($c['const']) ? (string) constant($c['const']) : '',
+                'pro'     => (bool) defined($c['pro']),
+            );
+        }
+        return array('slug' => null, 'version' => null, 'pro' => false);
     }
 
     public function __construct($main) {

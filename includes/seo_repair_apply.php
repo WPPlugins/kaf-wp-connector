@@ -13,6 +13,7 @@ class KAF_SEO_Repair_Apply {
     public function __construct($main) {
         $this->main = $main;
         add_action('wp_head', array($this, 'render_seo_head'), 2);
+        add_action('wp', array($this, 'register_framework_filters'));
 
         add_action('template_redirect', array($this, 'maybe_remove_core_canonical'));
 
@@ -593,11 +594,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_seo_description', $value);
-                update_post_meta($post_id, '_yoast_wpseo_metadesc', $value);
-                update_post_meta($post_id, 'rank_math_description', $value);
-                update_post_meta($post_id, '_aioseo_description', $value);
-                update_post_meta($post_id, '_seopress_titles_desc', $value);
+                $this->write_framework_meta($post_id, '_kaf_seo_description', 'descriptions', $value);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -607,13 +604,35 @@ class KAF_SEO_Repair_Apply {
         });
     }
 
+    private function write_aioseo_model($post_id, $fields) {
+        if (!class_exists('AIOSEO\\Plugin\\Common\\Models\\Post')) return false;
+        if (!method_exists('AIOSEO\\Plugin\\Common\\Models\\Post', 'savePost')) return false;
+        try {
+            call_user_func(array('AIOSEO\\Plugin\\Common\\Models\\Post', 'savePost'), $post_id, $fields);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function write_framework_meta($post_id, $own_key, $category, $value) {
+        update_post_meta($post_id, $own_key, $value);
+        foreach (KAF_Content::seo_framework_mirror_fields($category) as $meta_key) {
+            update_post_meta($post_id, $meta_key, $value);
+        }
+        $aioseo_field = KAF_Content::aioseo_model_field($category);
+        if ($aioseo_field !== '') {
+            $this->write_aioseo_model($post_id, array($aioseo_field => $value));
+        }
+    }
+
     private function apply_og_titles($rows) {
         return $this->each($rows, function ($row) {
             $value   = sanitize_text_field($row['value'] ?? '');
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_og_title', $value);
+                $this->write_framework_meta($post_id, '_kaf_og_title', 'og_titles', $value);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -629,7 +648,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_og_description', $value);
+                $this->write_framework_meta($post_id, '_kaf_og_description', 'og_descriptions', $value);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -645,7 +664,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_canonical', $value);
+                $this->write_framework_meta($post_id, '_kaf_canonical', 'canonicals', $value);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -1303,6 +1322,41 @@ class KAF_SEO_Repair_Apply {
         return compact('applied', 'skipped', 'errors');
     }
 
+    private function meta_or_url_map($post_id, $meta_key, $url_map_option) {
+        $value = get_post_meta($post_id, $meta_key, true);
+        if ($value === '' || $value === false || $value === null) {
+            $value = KAF_Content::get_url_map_value($url_map_option);
+        }
+        return $value;
+    }
+
+    public function register_framework_filters() {
+        if (!is_singular() || !KAF_Content::active_seo_framework()) {
+            return;
+        }
+        $post_id = get_queried_object_id();
+        if (!$post_id) return;
+        $pairs = array(
+            'canonicals'      => '_kaf_canonical',
+            'og_titles'       => '_kaf_og_title',
+            'og_descriptions' => '_kaf_og_description',
+            'descriptions'    => '_kaf_seo_description',
+        );
+        foreach ($pairs as $category => $meta_key) {
+            $value = get_post_meta($post_id, $meta_key, true);
+            if ($value === '' || $value === false || $value === null) continue;
+            foreach (KAF_Content::seo_framework_filters($category) as $filter) {
+                add_filter($filter, function () use ($value) { return $value; }, 99);
+            }
+            foreach (KAF_Content::seo_framework_array_filters($category) as $filter => $array_key) {
+                add_filter($filter, function ($tags) use ($array_key, $value) {
+                    if (is_array($tags)) { $tags[$array_key] = $value; }
+                    return $tags;
+                }, 99);
+            }
+        }
+    }
+
     public function render_seo_head() {
 
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) {
@@ -1312,7 +1366,13 @@ class KAF_SEO_Repair_Apply {
         $seo_framework = KAF_Content::active_seo_framework();
 
         if (!is_singular()) {
-            if ($seo_framework) return;
+            if ($seo_framework) {
+                $u_schema_only = KAF_Content::get_url_map_value('_kaf_url_schemas');
+                if ($u_schema_only !== '' && json_decode($u_schema_only) !== null) {
+                    echo '<script type="application/ld+json" data-kaf-schema="1">' . $u_schema_only . '</script>' . "\n";
+                }
+                return;
+            }
             $u_og_title = KAF_Content::get_url_map_value('_kaf_url_og_titles');
             if ($u_og_title !== '') {
                 echo '<meta property="og:title" content="' . esc_attr($u_og_title) . '" />' . "\n";
@@ -1335,23 +1395,23 @@ class KAF_SEO_Repair_Apply {
         if (!$post) return;
         $post_id = $post->ID;
 
-        $og_title = get_post_meta($post_id, '_kaf_og_title', true);
+        $og_title = $this->meta_or_url_map($post_id, '_kaf_og_title', '_kaf_url_og_titles');
         if (!$seo_framework && !empty($og_title)) {
             echo '<meta property="og:title" content="' . esc_attr($og_title) . '" />' . "\n";
         }
 
-        $og_desc = get_post_meta($post_id, '_kaf_og_description', true);
+        $og_desc = $this->meta_or_url_map($post_id, '_kaf_og_description', '_kaf_url_og_descriptions');
         if (!$seo_framework && !empty($og_desc)) {
             echo '<meta property="og:description" content="' . esc_attr($og_desc) . '" />' . "\n";
         }
 
-        $canonical = get_post_meta($post_id, '_kaf_canonical', true);
+        $canonical = $this->meta_or_url_map($post_id, '_kaf_canonical', '_kaf_url_canonicals');
         if (!$seo_framework && !empty($canonical)) {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
         }
 
-        $schema = get_post_meta($post_id, '_kaf_schema_jsonld', true);
-        if (!$seo_framework && !empty($schema) && json_decode($schema) !== null) {
+        $schema = $this->meta_or_url_map($post_id, '_kaf_schema_jsonld', '_kaf_url_schemas');
+        if (!empty($schema) && json_decode($schema) !== null) {
             echo '<script type="application/ld+json">' . $schema . '</script>' . "\n";
         }
 

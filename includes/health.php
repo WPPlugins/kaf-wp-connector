@@ -8,6 +8,7 @@ class KAF_Health {
     private $main;
     public $last_batch_option = 'kaf_last_batch_meta';
 
+
     public function __construct($main) {
         $this->main = $main;
     }
@@ -59,6 +60,7 @@ class KAF_Health {
                 'redirect_rules_active' => $redirect !== null,
             ),
             'last_batch' => $last_batch,
+            'seo_framework' => KAF_Content::seo_framework_info(),
             'requirements' => class_exists('KAF_Requirements') ? KAF_Requirements::check() : array(),
             'requirements_missing' => class_exists('KAF_Requirements') ? KAF_Requirements::missing_required() : array(),
         ), 200);
