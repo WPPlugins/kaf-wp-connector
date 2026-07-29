@@ -92,6 +92,16 @@ class KAF_SEO_Repair_Apply {
         echo '<style id="kaf-custom-css">' . "\n" . $css . "\n" . '</style>' . "\n";
     }
 
+    private static function write_alt_attr($attrs, $alt) {
+        $value = esc_attr($alt);
+        if ($value === '') return $attrs;
+        if (preg_match('/\balt=(["\'])\1/', $attrs)) {
+            return preg_replace('/\balt=(["\'])\1/', 'alt="' . $value . '"', $attrs, 1);
+        }
+        if (preg_match('/\balt=/', $attrs)) return $attrs;
+        return $attrs . ' alt="' . $value . '"';
+    }
+
     public function apply_image_attrs_by_src($content) {
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) {
             return $content;
@@ -101,20 +111,35 @@ class KAF_SEO_Repair_Apply {
         if (!$post) return $content;
         $alt_map = get_post_meta($post->ID, '_kaf_image_alt_map', true);
         $loading_map = get_post_meta($post->ID, '_kaf_image_loading_map', true);
+        $alt_patterns = get_post_meta($post->ID, '_kaf_image_alt_patterns', true);
         if (!is_array($alt_map)) $alt_map = array();
         if (!is_array($loading_map)) $loading_map = array();
-        if (empty($alt_map) && empty($loading_map)) return $content;
+        if (!is_array($alt_patterns)) $alt_patterns = array();
+        if (empty($alt_map) && empty($loading_map) && empty($alt_patterns)) return $content;
 
-        $content = preg_replace_callback('#<img([^>]*?)src=(["\'])([^"\']+)\2([^>]*?)>#i', function($m) use ($alt_map, $loading_map) {
+        $pattern_used = array();
+
+        $content = preg_replace_callback('#<img([^>]*?)src=(["\'])([^"\']+)\2([^>]*?)>#i', function($m) use ($alt_map, $loading_map, $alt_patterns, &$pattern_used) {
             $pre = $m[1]; $q = $m[2]; $src = $m[3]; $post = $m[4];
             $all_attrs = $pre . $post;
 
+            $has_alt = preg_match('/\balt=(["\'])(?!\1).*?\1/', $all_attrs);
+
             if (isset($alt_map[$src])) {
-                $new_alt = esc_attr($alt_map[$src]);
-                if (preg_match('/\balt=(["\'])\1/', $all_attrs)) {
-                    $all_attrs = preg_replace('/\balt=(["\'])\1/', 'alt="' . $new_alt . '"', $all_attrs, 1);
-                } elseif (!preg_match('/\balt=/', $all_attrs)) {
-                    $all_attrs .= ' alt="' . $new_alt . '"';
+                $all_attrs = self::write_alt_attr($all_attrs, $alt_map[$src]);
+                $has_alt = true;
+            }
+
+            if (!$has_alt) {
+                foreach ($alt_patterns as $i => $pat) {
+                    $needle = isset($pat['needle']) ? $pat['needle'] : null;
+                    if ($needle !== null && $needle !== '' && stripos($src, $needle) === false) continue;
+                    if (empty($pat['all']) && !empty($pattern_used[$i])) continue;
+                    $alt = isset($pat['alt']) ? $pat['alt'] : '';
+                    if ($alt === '') continue;
+                    $all_attrs = self::write_alt_attr($all_attrs, $alt);
+                    $pattern_used[$i] = true;
+                    break;
                 }
             }
 
@@ -169,6 +194,7 @@ class KAF_SEO_Repair_Apply {
 
             'hreflang_self'        => 'apply_hreflang_self',
             'image_alt_by_src'     => 'apply_image_alt_by_src',
+            'image_alt_patterns'   => 'apply_image_alt_patterns',
             'image_loading_by_src' => 'apply_image_loading_by_src',
 
             'url_redirects'        => 'apply_url_redirects',
@@ -1215,6 +1241,31 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
     }
 
+    private function apply_image_alt_patterns($rows) {
+        $applied = 0; $skipped = 0;
+        $by_post = array();
+        foreach ($rows as $row) {
+            $post_id = $this->resolve_post_id($row);
+            $alt = sanitize_text_field($row['alt'] ?? '');
+            if (!$post_id || $alt === '') { $skipped++; continue; }
+            if (!get_post($post_id)) { $skipped++; continue; }
+            $needle = isset($row['needle']) && $row['needle'] !== null
+                ? sanitize_text_field($row['needle'])
+                : null;
+            if (!isset($by_post[$post_id])) $by_post[$post_id] = array();
+            $by_post[$post_id][] = array(
+                'needle' => $needle,
+                'alt'    => $alt,
+                'all'    => !empty($row['all']),
+            );
+            $applied++;
+        }
+        foreach ($by_post as $post_id => $patterns) {
+            update_post_meta($post_id, '_kaf_image_alt_patterns', $patterns);
+        }
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+    }
+
     private function apply_image_loading_by_src($rows) {
         $applied = 0; $skipped = 0;
         foreach ($rows as $row) {
@@ -1331,19 +1382,22 @@ class KAF_SEO_Repair_Apply {
     }
 
     public function register_framework_filters() {
-        if (!is_singular() || !KAF_Content::active_seo_framework()) {
+        if (!KAF_Content::active_seo_framework()) {
             return;
         }
-        $post_id = get_queried_object_id();
-        if (!$post_id) return;
+        $singular = is_singular();
+        $post_id = $singular ? get_queried_object_id() : 0;
+        if ($singular && !$post_id) return;
         $pairs = array(
-            'canonicals'      => '_kaf_canonical',
-            'og_titles'       => '_kaf_og_title',
-            'og_descriptions' => '_kaf_og_description',
-            'descriptions'    => '_kaf_seo_description',
+            'canonicals'      => array('_kaf_canonical', '_kaf_url_canonicals'),
+            'og_titles'       => array('_kaf_og_title', '_kaf_url_og_titles'),
+            'og_descriptions' => array('_kaf_og_description', '_kaf_url_og_descriptions'),
+            'descriptions'    => array('_kaf_seo_description', '_kaf_url_descriptions'),
         );
-        foreach ($pairs as $category => $meta_key) {
-            $value = get_post_meta($post_id, $meta_key, true);
+        foreach ($pairs as $category => $keys) {
+            $value = $singular
+                ? get_post_meta($post_id, $keys[0], true)
+                : KAF_Content::get_url_map_value($keys[1]);
             if ($value === '' || $value === false || $value === null) continue;
             foreach (KAF_Content::seo_framework_filters($category) as $filter) {
                 add_filter($filter, function () use ($value) { return $value; }, 99);
