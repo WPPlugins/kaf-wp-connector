@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.22
+Stable tag: 1.4.23
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,9 +60,11 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 
 == Değişiklik Günlüğü ==
 
+= 1.4.23 =
+* Üçüncü parti SEO eklentisi aktifken arşiv ve liste sayfalarında da SEO etiketleri uygulanıyor.
+
 = 1.4.22 =
 * Görsel ALT metinleri artık daha geniş bir eşleşme yelpazesinde uygulanıyor.
-* Üçüncü parti SEO eklentisi aktifken arşiv ve liste sayfalarında da SEO etiketleri uygulanıyor.
 
 = 1.4.21 =
 * Üçüncü parti SEO eklentisi aktifken SEO etiketi teslimi iyileştirildi.

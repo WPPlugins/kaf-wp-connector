@@ -837,6 +837,15 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
+    private function body_has_layout_markup($html) {
+        if (!is_string($html) || $html === '') return false;
+        if (strpos($html, '<!-- wp:') !== false) return true;
+        return (bool) preg_match(
+            '/\[(vc_|rev_slider|et_pb|fusion_|elementor|wpb_|su_|gallery\b|embed\b|contact-form)/i',
+            $html
+        );
+    }
+
     private function apply_content_body($rows) {
         $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
@@ -845,6 +854,17 @@ class KAF_SEO_Repair_Apply {
             if (!$post_id || empty($body)) { $skipped++; continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
+
+            if ($this->body_has_layout_markup($post->post_content)
+                && !$this->body_has_layout_markup($body)) {
+                $skipped++;
+                $errors[] = array(
+                    'id'  => $post_id,
+                    'url' => isset($row['url']) ? $row['url'] : null,
+                    'msg' => 'layout_markup_would_be_lost',
+                );
+                continue;
+            }
 
             if (!empty($row['backup']) || !isset($row['backup'])) {
                 global $wpdb;
@@ -881,8 +901,10 @@ class KAF_SEO_Repair_Apply {
             $title = sanitize_text_field($row['title'] ?? '');
             $content = wp_kses_post($row['content'] ?? '');
             $slug = sanitize_title($row['slug'] ?? $title);
-            $post_type = in_array(($row['post_type'] ?? 'page'), array('page','post'), true) ? $row['post_type'] : 'page';
-            $status = in_array(($row['status'] ?? 'publish'), array('publish','draft','private'), true) ? $row['status'] : 'publish';
+            $raw_post_type = isset($row['post_type']) ? $row['post_type'] : 'page';
+            $post_type = in_array($raw_post_type, array('page','post'), true) ? $raw_post_type : 'page';
+            $raw_status = isset($row['status']) ? $row['status'] : 'draft';
+            $status = in_array($raw_status, array('publish','draft','private'), true) ? $raw_status : 'draft';
             $excerpt = isset($row['excerpt']) && is_string($row['excerpt']) ? sanitize_text_field($row['excerpt']) : '';
             $author_id = isset($row['author_id']) && is_numeric($row['author_id']) ? (int) $row['author_id'] : 0;
             $category_ids = (isset($row['category_ids']) && is_array($row['category_ids']))
@@ -1615,7 +1637,7 @@ class KAF_SEO_Repair_Apply {
             $new_content .= $dom->saveHTML($child);
         }
 
-        $new_content = preg_replace('/<\?xml encoding="UTF-8"\?>/', '', $new_content);
+        $new_content = preg_replace('/<\?xml encoding="UTF-8"\s*\??>/', '', $new_content);
         return $new_content;
     }
 }
