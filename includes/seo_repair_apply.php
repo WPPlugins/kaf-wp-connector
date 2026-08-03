@@ -68,28 +68,46 @@ class KAF_SEO_Repair_Apply {
 
     private function apply_custom_css($rows) {
         $applied = 0;
-        $existing = get_option('kaf_custom_css', '');
-        $merged = is_string($existing) ? $existing : '';
-        foreach ($rows as $row) {
-            if (empty($row['css']) || !is_string($row['css'])) continue;
+        $skipped = 0;
+        $errors  = array();
 
-            $css = trim($row['css']);
-            if ($css === '' || strpos($merged, $css) !== false) continue;
-            $merged .= "\n/* KAF Phase C — " . date('c') . " */\n" . $css;
+        $existing = get_option('kaf_custom_css', '');
+        $blocks   = KAF_Css_Guard::safe_blocks(is_string($existing) ? $existing : '');
+
+        foreach ($rows as $row) {
+            if (empty($row['css']) || !is_string($row['css'])) { $skipped++; continue; }
+
+            $res = KAF_Css_Guard::validate($row['css']);
+            if (!$res['ok']) { $errors[] = $res['error']; continue; }
+            if (in_array($res['css'], $blocks, true)) { $skipped++; continue; }
+
+            $blocks[] = $res['css'];
             $applied++;
         }
-        update_option('kaf_custom_css', $merged);
-        return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
+
+        if (count($blocks) > KAF_Css_Guard::MAX_STORED_BLOCKS) {
+            $blocks = array_slice($blocks, -KAF_Css_Guard::MAX_STORED_BLOCKS);
+        }
+
+        $merged = '';
+        $stamp  = date('c');
+        foreach ($blocks as $block) {
+            $merged .= '/* ' . KAF_Css_Guard::BLOCK_MARKER . ' — ' . $stamp . " */\n" . $block . "\n";
+        }
+
+        update_option('kaf_custom_css', trim($merged));
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     public function render_custom_css() {
         if (isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request()) return;
-        $css = get_option('kaf_custom_css', '');
-        if (empty($css) || !is_string($css)) return;
+        $stored = get_option('kaf_custom_css', '');
+        if (empty($stored) || !is_string($stored)) return;
 
-        $css = preg_replace('/<\/?(script|iframe|object|embed)[^>]*>/i', '', $css);
-        $css = preg_replace('/expression\s*\(/i', '', $css);
-        echo '<style id="kaf-custom-css">' . "\n" . $css . "\n" . '</style>' . "\n";
+        $blocks = KAF_Css_Guard::safe_blocks($stored);
+        if (empty($blocks)) return;
+
+        echo '<style id="kaf-custom-css">' . "\n" . implode("\n", $blocks) . "\n" . '</style>' . "\n";
     }
 
     private static function write_alt_attr($attrs, $alt) {
