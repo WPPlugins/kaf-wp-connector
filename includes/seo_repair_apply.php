@@ -740,11 +740,13 @@ class KAF_SEO_Repair_Apply {
     private function apply_headings($rows) {
 
         $per_post = array();
+        $url_by_post = array();
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
             $post_id = $this->resolve_post_id($row);
             $headings = isset($row['headings']) && is_array($row['headings']) ? $row['headings'] : null;
             if (!$post_id || !$headings) continue;
+            if (isset($row['url'])) $url_by_post[$post_id] = (string) $row['url'];
             if (!isset($per_post[$post_id])) $per_post[$post_id] = array();
             foreach ($headings as $k => $v) {
                 if (in_array($k, array('remove_h1_by_text','remove_h2_by_text','remove_h3_by_text','remove_h4_by_text','remove_h5_by_text','remove_h6_by_text'), true)) {
@@ -766,8 +768,8 @@ class KAF_SEO_Repair_Apply {
         $skipped = 0;
         $errors = array();
         foreach ($per_post as $post_id => $merged) {
-            if (!get_post($post_id)) { $errors[] = array('id'=>$post_id,'msg'=>'post_not_found'); continue; }
-            update_post_meta($post_id, '_kaf_headings_override', wp_json_encode($merged));
+            if (!get_post($post_id)) { $errors[] = array('id'=>$post_id,'url'=>isset($url_by_post[$post_id]) ? $url_by_post[$post_id] : '','msg'=>'post_not_found'); continue; }
+            update_post_meta($post_id, '_kaf_headings_override', wp_slash(wp_json_encode($merged)));
             $applied++;
         }
 
@@ -839,7 +841,7 @@ class KAF_SEO_Repair_Apply {
             $content = rtrim($content) . "\n" . $block;
             $updated = wp_update_post(array('ID' => $post_id, 'post_content' => $content), true);
             if (is_wp_error($updated)) {
-                $errors[] = array('id' => $post_id, 'msg' => $updated->get_error_message());
+                $errors[] = array('id' => $post_id, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $updated->get_error_message());
                 continue;
             }
             $clean = array();
@@ -901,7 +903,7 @@ class KAF_SEO_Repair_Apply {
                 'post_content' => wp_kses_post($body),
             ), true);
             if (is_wp_error($updated)) {
-                $errors[] = array('id' => $post_id, 'msg' => $updated->get_error_message());
+                $errors[] = array('id' => $post_id, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $updated->get_error_message());
             } else {
                 $applied++;
             }
@@ -967,7 +969,7 @@ class KAF_SEO_Repair_Apply {
                     if ($author_id > 0 && get_userdata($author_id)) { $upd['post_author'] = $author_id; }
                     $res = wp_update_post($upd, true);
                     if (is_wp_error($res)) {
-                        $errors[] = array('id' => $ex->ID, 'msg' => $res->get_error_message());
+                        $errors[] = array('id' => $ex->ID, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $res->get_error_message());
                         continue;
                     }
                     $target_id = (int) $ex->ID;
@@ -1000,7 +1002,7 @@ class KAF_SEO_Repair_Apply {
 
                 $new_id = wp_insert_post($insert_args, true);
                 if (is_wp_error($new_id)) {
-                    $errors[] = array('id' => 0, 'msg' => $new_id->get_error_message());
+                    $errors[] = array('id' => 0, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $new_id->get_error_message());
                     continue;
                 }
                 $target_id = (int) $new_id;
@@ -1134,7 +1136,7 @@ class KAF_SEO_Repair_Apply {
             }
             $res = wp_update_post(array('ID' => $post_id, 'post_status' => $status), true);
             if (is_wp_error($res)) {
-                $errors[] = array('id' => $post_id, 'msg' => $res->get_error_message());
+                $errors[] = array('id' => $post_id, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $res->get_error_message());
                 continue;
             }
             $updated[] = array(
@@ -1229,7 +1231,7 @@ class KAF_SEO_Repair_Apply {
             if (!$post) { $skipped++; continue; }
             $updated = wp_update_post(array('ID' => $post_id, 'post_name' => $slug), true);
             if (is_wp_error($updated)) {
-                $errors[] = array('id' => $post_id, 'msg' => $updated->get_error_message());
+                $errors[] = array('id' => $post_id, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $updated->get_error_message());
             } else {
                 $applied++;
             }
@@ -1559,6 +1561,7 @@ class KAF_SEO_Repair_Apply {
         if (!$post) return $content;
         $raw = get_post_meta($post->ID, '_kaf_headings_override', true);
         if (empty($raw)) return $content;
+        $raw = preg_replace('/(?<!\\\\)u([0-9a-fA-F]{4})/', '\\\\u$1', $raw);
         $ovr = json_decode($raw, true);
         if (!is_array($ovr)) return $content;
 
