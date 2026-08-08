@@ -240,6 +240,7 @@
     margin: 0 0 6px;
     font-size: 18px;
     font-weight: 700;
+    color: var(--kaf-text);
 }
 .kaf-card-connect p {
     margin: 0 0 14px;
@@ -1484,6 +1485,7 @@
 }
 .kaf-section-title-tight h2 {
     font-size: 15px;
+    color: var(--kaf-text);
 }
 
 /* ============================================================

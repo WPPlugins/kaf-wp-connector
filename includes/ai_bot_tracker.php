@@ -26,6 +26,7 @@ class KAF_AI_Bot_Tracker {
         add_action('wp', array($this, 'maybe_track'), 5);
         add_action('shutdown', array($this, 'flush_pending'), 999);
         add_action('wp_head', array($this, 'inject_pixel'), 20);
+        add_action('wp_head', array($this, 'inject_site_events'), 21);
 
         add_action(self::CRON_HOOK, array($this, 'flush_retry'));
         if (!wp_next_scheduled(self::CRON_HOOK)) {
@@ -80,7 +81,11 @@ class KAF_AI_Bot_Tracker {
         $cached = get_transient(self::PATTERNS_TRANSIENT);
         if (is_array($cached) && !empty($cached['patterns'])) return $cached;
 
-        $config = array('patterns' => self::$fallback_patterns, 'pixel' => array('enabled' => false, 'token' => ''));
+        $config = array(
+            'patterns' => self::$fallback_patterns,
+            'pixel' => array('enabled' => false, 'token' => ''),
+            'site_events' => array('enabled' => false, 'token' => '', 'src' => '', 'api' => ''),
+        );
         $key = $this->api_key();
         if ($key !== '') {
             $resp = wp_remote_get(self::API_BASE . '/api/geo/bot-patterns', array(
@@ -98,6 +103,15 @@ class KAF_AI_Bot_Tracker {
                         'token'   => isset($body['data']['pixel']['token']) ? (string) $body['data']['pixel']['token'] : '',
                     );
                 }
+                if (!empty($body['data']['siteEvents']) && is_array($body['data']['siteEvents'])) {
+                    $se = $body['data']['siteEvents'];
+                    $config['site_events'] = array(
+                        'enabled' => !empty($se['enabled']),
+                        'token'   => isset($se['token']) ? (string) $se['token'] : '',
+                        'src'     => isset($se['src']) ? (string) $se['src'] : '',
+                        'api'     => isset($se['apiUrl']) ? (string) $se['apiUrl'] : '',
+                    );
+                }
             }
         }
         set_transient(self::PATTERNS_TRANSIENT, $config, 12 * HOUR_IN_SECONDS);
@@ -112,6 +126,17 @@ class KAF_AI_Bot_Tracker {
         echo "\n<!-- KAF GEO Pixel -->\n";
         echo "<script>(function(){try{var i=new Image(1,1);i.referrerPolicy='no-referrer-when-downgrade';i.src='" . esc_js($src) . "&u='+encodeURIComponent(location.href)+'&t='+(new Date().getTime());}catch(e){}})();</script>\n";
         echo '<noscript><img src="' . esc_url($src) . '" width="1" height="1" alt="" style="position:absolute;left:-9999px" /></noscript>' . "\n";
+    }
+
+    public function inject_site_events() {
+        if (is_admin()) return;
+        $cfg = $this->get_config();
+        $se = isset($cfg['site_events']) ? $cfg['site_events'] : null;
+        if (empty($se['enabled']) || empty($se['token']) || empty($se['src']) || empty($se['api'])) return;
+        echo "\n<!-- KAF Interaction Tracking -->\n";
+        echo '<script src="' . esc_url($se['src']) . '" data-kaf-events="' . esc_attr($se['token'])
+            . '" data-api-url="' . esc_attr($se['api'])
+            . '" data-no-optimize="1" data-cfasync="false" nowprocket nitro-exclude defer></script>' . "\n";
     }
 
     public function flush_pending() {

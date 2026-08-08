@@ -141,6 +141,20 @@ class KAF_Post_Operations {
 	        error_log("KAF_Post_Operations: Orijinal içerik yedeklendi. Post ID: " . $post_id . " - Yedek Anahtarı: " . $backup_key);
 	    }
 
+	    if (isset($params['categories']) && is_array($params['categories'])) {
+	        $valid_cats = array();
+	        foreach ($params['categories'] as $cid) {
+	            $cid = (int) $cid;
+	            if ($cid > 0 && term_exists($cid, 'category')) {
+	                $valid_cats[] = $cid;
+	            }
+	        }
+	        if (!empty($valid_cats)) {
+	            wp_set_post_categories($post_id, $valid_cats, false);
+	            error_log("KAF_Post_Operations: Post ID " . $post_id . " kategorileri guncellendi.");
+	        }
+	    }
+
 	    $updated = wp_update_post($post_data, true);
 
 	    if (is_wp_error($updated)) {
@@ -272,12 +286,21 @@ class KAF_Post_Operations {
 
 	    error_log("KAF_Post_Operations: İçerik başarıyla bulundu ve getirildi. Post ID: " . $post_id);
 
+	    $categories = array();
+	    foreach (wp_get_post_categories($post_id) as $cid) {
+	        $term = get_term($cid, 'category');
+	        if ($term && !is_wp_error($term)) {
+	            $categories[] = array('id' => (int) $term->term_id, 'name' => $term->name);
+	        }
+	    }
+
 	    return new WP_REST_Response(array(
 	        'success'       => true,
 	        'post_id'       => $post_id,
 	        'content'       => $raw_content,
 	        'page_builder'  => $page_builder,
-	        'builder_data'  => $builder_data
+	        'builder_data'  => $builder_data,
+	        'categories'    => $categories
 	    ), 200);
 	}
 

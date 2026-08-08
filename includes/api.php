@@ -100,6 +100,12 @@ class KAF_API {
 		            'required' => false,
 		            'type' => 'string',
 		            'enum' => array('draft', 'publish', 'private')
+		        ),
+		        'categories' => array(
+		            'required' => false,
+		            'type' => 'array',
+		            'items' => array('type' => 'integer'),
+		            'description' => 'Yazinin kategorileri (terim IDleri). Gonderilirse mevcut kategoriler bunlarla degistirilir.'
 		        )
 		    )
 		));
