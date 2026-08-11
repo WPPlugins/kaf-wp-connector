@@ -323,6 +323,10 @@ class KAF_SEO_Repair_Apply {
         return $snap;
     }
 
+    private static function encode_json_ld($json_ld) {
+        return wp_json_encode($json_ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     private function extract_after_value($category, $row) {
         if (!is_array($row)) return null;
         switch ($category) {
@@ -342,7 +346,7 @@ class KAF_SEO_Repair_Apply {
                 if (isset($row['h3_list'])) $h['h3_list'] = $row['h3_list'];
                 return wp_json_encode($h);
             case 'schemas':
-                return isset($row['json_ld']) ? wp_json_encode($row['json_ld']) : null;
+                return isset($row['json_ld']) ? self::encode_json_ld($row['json_ld']) : null;
             case 'post_slug':
                 return isset($row['slug']) ? (string) $row['slug'] : null;
             case 'content_body':
@@ -1376,14 +1380,14 @@ class KAF_SEO_Repair_Apply {
             $json_ld = $row['json_ld'] ?? null;
             if ($json_ld === null) return 'skipped';
             $encoded = (is_array($json_ld) || is_object($json_ld))
-                ? wp_json_encode($json_ld)
+                ? self::encode_json_ld($json_ld)
                 : (string) $json_ld;
             if (json_decode($encoded) === null && strtolower(trim($encoded)) !== 'null') {
                 return 'invalid_json_ld';
             }
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_schema_jsonld', $encoded);
+                update_post_meta($post_id, '_kaf_schema_jsonld', wp_slash($encoded));
                 return true;
             }
             if (!empty($row['url'])) {
@@ -1483,7 +1487,7 @@ class KAF_SEO_Repair_Apply {
             }
             $u_schema = KAF_Content::get_url_map_value('_kaf_url_schemas');
             if ($u_schema !== '' && json_decode($u_schema) !== null) {
-                echo '<script type="application/ld+json">' . $u_schema . '</script>' . "\n";
+                echo '<script type="application/ld+json" data-kaf-schema="1">' . $u_schema . '</script>' . "\n";
             }
             return;
         }
@@ -1508,7 +1512,7 @@ class KAF_SEO_Repair_Apply {
 
         $schema = $this->meta_or_url_map($post_id, '_kaf_schema_jsonld', '_kaf_url_schemas');
         if (!empty($schema) && json_decode($schema) !== null) {
-            echo '<script type="application/ld+json">' . $schema . '</script>' . "\n";
+            echo '<script type="application/ld+json" data-kaf-schema="1">' . $schema . '</script>' . "\n";
         }
 
         $viewport = get_post_meta($post_id, '_kaf_meta_viewport', true);
