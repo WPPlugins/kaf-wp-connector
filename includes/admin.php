@@ -1229,6 +1229,12 @@ class KAF_Admin
             return;
         }
 
+        if (KAF_Edge_Challenge::detect($handshake)) {
+            $this->append_connection_log('blocked', 'Doğrulama isteği KAF Panel\'e ulaşamadan engellendi.');
+            wp_send_json_error('Anahtarında bir sorun yok — doğrulama isteği sunucundan çıkarken güvenlik kontrolüne takıldı ve KAF Panel\'e ulaşamadı. Yeni anahtar almanın faydası olmaz; KAF Panel\'den destek talebi açıp sunucunun bu adrese çıkabilmesini iste.');
+            return;
+        }
+
         $status = wp_remote_retrieve_response_code($handshake);
         $body = json_decode(wp_remote_retrieve_body($handshake), true);
         if (!is_array($body))
