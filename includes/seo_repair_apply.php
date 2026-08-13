@@ -1377,6 +1377,17 @@ class KAF_SEO_Repair_Apply {
 
     private function apply_schemas($rows) {
         return $this->each($rows, function ($row) {
+            if (!empty($row['remove'])) {
+                $post_id = $this->resolve_post_id($row);
+                if ($post_id && get_post($post_id)) {
+                    delete_post_meta($post_id, '_kaf_schema_jsonld');
+                    return true;
+                }
+                if (!empty($row['url'])) {
+                    return $this->store_url_map('_kaf_url_schemas', $row['url'], '');
+                }
+                return 'skipped';
+            }
             $json_ld = $row['json_ld'] ?? null;
             if ($json_ld === null) return 'skipped';
             $encoded = (is_array($json_ld) || is_object($json_ld))
