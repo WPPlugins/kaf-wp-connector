@@ -9,6 +9,7 @@ class KAF_SEO_Repair_Apply {
 
     private $current_batch_id = null;
     const BATCH_CAP = 100;
+    const UNRESOLVED_TARGET = 'unresolved_target';
 
     public function __construct($main) {
         $this->main = $main;
@@ -177,8 +178,10 @@ class KAF_SEO_Repair_Apply {
         if (!is_singular()) return;
         global $post;
         if (!$post) return;
+        // wp-plugin.md#R15
+        if (!KAF_Content::post_meta_belongs_here($post->ID)) return;
         $kaf_canonical = get_post_meta($post->ID, '_kaf_canonical', true);
-        if (!empty($kaf_canonical)) {
+        if (!empty($kaf_canonical) && KAF_Content::canonical_belongs_here($kaf_canonical)) {
             remove_action('wp_head', 'rel_canonical');
         }
     }
@@ -368,6 +371,8 @@ class KAF_SEO_Repair_Apply {
                 if (isset($row['post_id']))           $pid = (int) $row['post_id'];
                 elseif (isset($row['attachment_id'])) $pid = (int) $row['attachment_id'];
                 elseif (isset($row['id']))            $pid = (int) $row['id'];
+                // wp-plugin.md#R17
+                elseif (!empty($row['url']))          $pid = KAF_Content::resolve_post_id_for_url((string) $row['url']);
                 if ($pid <= 0) continue;
                 if (!isset($touched[$pid])) $touched[$pid] = array();
                 if (!in_array($cat, $touched[$pid], true)) $touched[$pid][] = $cat;
@@ -486,14 +491,17 @@ class KAF_SEO_Repair_Apply {
                             update_post_meta($post_id, $meta_key, $before);
                         }
 
-                        if ($cat === 'titles') {
-                            update_post_meta($post_id, '_yoast_wpseo_title', $before);
-                            update_post_meta($post_id, 'rank_math_title', $before);
-                            update_post_meta($post_id, '_aioseo_title', $before);
-                        } elseif ($cat === 'descriptions') {
-                            update_post_meta($post_id, '_yoast_wpseo_metadesc', $before);
-                            update_post_meta($post_id, 'rank_math_description', $before);
-                            update_post_meta($post_id, '_aioseo_description', $before);
+                        // wp-plugin.md#R17
+                        foreach (KAF_Content::seo_framework_mirror_fields($cat) as $mirror_key) {
+                            if ($before === '' || $before === null) {
+                                delete_post_meta($post_id, $mirror_key);
+                            } else {
+                                update_post_meta($post_id, $mirror_key, $before);
+                            }
+                        }
+                        $aioseo_field = KAF_Content::aioseo_model_field($cat);
+                        if ($aioseo_field !== '') {
+                            $this->write_aioseo_model($post_id, array($aioseo_field => $before));
                         }
                         $restored++;
                         continue;
@@ -545,23 +553,18 @@ class KAF_SEO_Repair_Apply {
         if (!empty($row['post_id'])) {
             return intval($row['post_id']);
         }
-        if (!empty($row['url'])) {
-            $url = (string) $row['url'];
-            $id = url_to_postid($url);
-            if ($id > 0) return $id;
-
-            $incoming_path = parse_url($url, PHP_URL_PATH);
-            if ($incoming_path) {
-                $home_url = home_url($incoming_path);
-                $id = url_to_postid($home_url);
-                if ($id > 0) return $id;
-            }
+        if (empty($row['url'])) {
             return 0;
         }
-        return 0;
+
+        return KAF_Content::resolve_post_id_for_url((string) $row['url']);
     }
 
     private function store_url_map($option_key, $url, $value) {
+        // wp-plugin.md#R12
+        if (KAF_Content::multilingual_plugin() !== '' && KAF_Content::url_host_is_foreign($url)) {
+            return 'skipped';
+        }
         $path = KAF_Content::normalize_kaf_path($url);
         if ($path === '') return 'skipped';
         $map = get_option($option_key);
@@ -616,14 +619,14 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                update_post_meta($post_id, '_kaf_seo_title', $value);
-                update_post_meta($post_id, '_yoast_wpseo_title', $value);
-                update_post_meta($post_id, 'rank_math_title', $value);
-                update_post_meta($post_id, '_aioseo_title', $value);
-                update_post_meta($post_id, '_seopress_titles_title', $value);
+                $this->write_framework_meta($post_id, '_kaf_seo_title', 'titles', $value, $row);
                 return true;
             }
             if (!empty($row['url'])) {
+                // wp-plugin.md#R12
+                if (KAF_Content::multilingual_plugin() !== '' && KAF_Content::url_host_is_foreign($row['url'])) {
+                    return 'skipped';
+                }
                 $path = KAF_Content::normalize_kaf_path($row['url']);
                 $map = get_option('_kaf_url_titles');
                 if (!is_array($map)) $map = array();
@@ -642,7 +645,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                $this->write_framework_meta($post_id, '_kaf_seo_description', 'descriptions', $value);
+                $this->write_framework_meta($post_id, '_kaf_seo_description', 'descriptions', $value, $row);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -663,7 +666,22 @@ class KAF_SEO_Repair_Apply {
         }
     }
 
-    private function write_framework_meta($post_id, $own_key, $category, $value) {
+    private static function unresolved_row($row) {
+        return array(
+            'id'  => 0,
+            'url' => isset($row['url']) ? (string) $row['url'] : '',
+            'msg' => self::UNRESOLVED_TARGET,
+        );
+    }
+
+    private function stamp_source_path($post_id, $row) {
+        if (!is_array($row) || empty($row['url'])) return;
+        // wp-plugin.md#R12
+        update_post_meta($post_id, '_kaf_source_path', KAF_Content::normalize_kaf_path($row['url']));
+    }
+
+    private function write_framework_meta($post_id, $own_key, $category, $value, $row = null) {
+        $this->stamp_source_path($post_id, $row);
         update_post_meta($post_id, $own_key, $value);
         foreach (KAF_Content::seo_framework_mirror_fields($category) as $meta_key) {
             update_post_meta($post_id, $meta_key, $value);
@@ -680,7 +698,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                $this->write_framework_meta($post_id, '_kaf_og_title', 'og_titles', $value);
+                $this->write_framework_meta($post_id, '_kaf_og_title', 'og_titles', $value, $row);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -696,7 +714,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                $this->write_framework_meta($post_id, '_kaf_og_description', 'og_descriptions', $value);
+                $this->write_framework_meta($post_id, '_kaf_og_description', 'og_descriptions', $value, $row);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -712,7 +730,7 @@ class KAF_SEO_Repair_Apply {
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
-                $this->write_framework_meta($post_id, '_kaf_canonical', 'canonicals', $value);
+                $this->write_framework_meta($post_id, '_kaf_canonical', 'canonicals', $value, $row);
                 return true;
             }
             if (!empty($row['url'])) {
@@ -727,7 +745,9 @@ class KAF_SEO_Repair_Apply {
         return $this->each($rows, function ($row) use ($allowed_tokens) {
             $post_id = $this->resolve_post_id($row);
             $value   = sanitize_text_field($row['value'] ?? '');
-            if (!$post_id || $value === '') return 'skipped';
+            if ($value === '') return 'skipped';
+            // wp-plugin.md#R16
+            if (!$post_id) return self::UNRESOLVED_TARGET;
             if (!get_post($post_id)) return 'post_not_found';
             $tokens = array_map('trim', explode(',', $value));
             foreach ($tokens as $t) {
@@ -744,12 +764,15 @@ class KAF_SEO_Repair_Apply {
     private function apply_headings($rows) {
 
         $per_post = array();
+        $unresolved = array();
         $url_by_post = array();
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
             $post_id = $this->resolve_post_id($row);
             $headings = isset($row['headings']) && is_array($row['headings']) ? $row['headings'] : null;
-            if (!$post_id || !$headings) continue;
+            if (!$headings) continue;
+            // wp-plugin.md#R16
+            if (!$post_id) { $unresolved[] = self::unresolved_row($row); continue; }
             if (isset($row['url'])) $url_by_post[$post_id] = (string) $row['url'];
             if (!isset($per_post[$post_id])) $per_post[$post_id] = array();
             foreach ($headings as $k => $v) {
@@ -777,11 +800,7 @@ class KAF_SEO_Repair_Apply {
             $applied++;
         }
 
-        foreach ($rows as $row) {
-            if (!is_array($row)) { $skipped++; continue; }
-            $pid = $this->resolve_post_id($row);
-            if (!$pid) $skipped++;
-        }
+        $errors = array_merge($unresolved, $errors);
         return compact('applied','skipped','errors');
     }
 
@@ -835,7 +854,9 @@ class KAF_SEO_Repair_Apply {
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $links = isset($row['links']) && is_array($row['links']) ? $row['links'] : array();
-            if (!$post_id || empty($links)) { $skipped++; continue; }
+            if (empty($links)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
             $block = $this->build_related_block($links);
@@ -875,7 +896,9 @@ class KAF_SEO_Repair_Apply {
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $body = $row['body'] ?? '';
-            if (!$post_id || empty($body)) { $skipped++; continue; }
+            if (empty($body)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
 
@@ -1206,10 +1229,11 @@ class KAF_SEO_Repair_Apply {
     }
 
     private function apply_business_info($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
-            if (!$post_id) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
             $info = array_filter(array(
                 'name' => sanitize_text_field($row['name'] ?? ''),
@@ -1222,7 +1246,7 @@ class KAF_SEO_Repair_Apply {
             update_post_meta($post_id, '_kaf_business_info', $info);
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_post_slug($rows) {
@@ -1230,7 +1254,9 @@ class KAF_SEO_Repair_Apply {
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $slug = sanitize_title($row['slug'] ?? '');
-            if (!$post_id || empty($slug)) { $skipped++; continue; }
+            if (empty($slug)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
             $updated = wp_update_post(array('ID' => $post_id, 'post_name' => $slug), true);
@@ -1244,12 +1270,14 @@ class KAF_SEO_Repair_Apply {
     }
 
     private function apply_hreflang_self($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $hreflang = sanitize_text_field($row['hreflang'] ?? '');
             $href = esc_url_raw($row['href'] ?? '');
-            if (!$post_id || empty($hreflang) || empty($href)) { $skipped++; continue; }
+            if (empty($hreflang) || empty($href)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
 
             $existing = get_post_meta($post_id, '_kaf_hreflang_self', true);
@@ -1267,16 +1295,18 @@ class KAF_SEO_Repair_Apply {
             update_post_meta($post_id, '_kaf_hreflang_self', $list);
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_image_alt_by_src($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $src = esc_url_raw($row['src'] ?? '');
             $alt = sanitize_text_field($row['alt'] ?? '');
-            if (!$post_id || empty($src) || empty($alt)) { $skipped++; continue; }
+            if (empty($src) || empty($alt)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
             $existing = get_post_meta($post_id, '_kaf_image_alt_map', true);
             $map = is_array($existing) ? $existing : array();
@@ -1284,16 +1314,18 @@ class KAF_SEO_Repair_Apply {
             update_post_meta($post_id, '_kaf_image_alt_map', $map);
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_image_alt_patterns($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         $by_post = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $alt = sanitize_text_field($row['alt'] ?? '');
-            if (!$post_id || $alt === '') { $skipped++; continue; }
+            if ($alt === '') { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
             $needle = isset($row['needle']) && $row['needle'] !== null
                 ? sanitize_text_field($row['needle'])
@@ -1309,16 +1341,18 @@ class KAF_SEO_Repair_Apply {
         foreach ($by_post as $post_id => $patterns) {
             update_post_meta($post_id, '_kaf_image_alt_patterns', $patterns);
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_image_loading_by_src($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $src = esc_url_raw($row['src'] ?? '');
             $loading = sanitize_text_field($row['loading'] ?? 'lazy');
-            if (!$post_id || empty($src)) { $skipped++; continue; }
+            if (empty($src)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
             $existing = get_post_meta($post_id, '_kaf_image_loading_map', true);
             $map = is_array($existing) ? $existing : array();
@@ -1326,25 +1360,31 @@ class KAF_SEO_Repair_Apply {
             update_post_meta($post_id, '_kaf_image_loading_map', $map);
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_meta_injects($rows) {
-        $applied = 0; $skipped = 0;
+        $applied = 0; $skipped = 0; $errors = array();
         foreach ($rows as $row) {
             $post_id = $this->resolve_post_id($row);
             $type = sanitize_key($row['type'] ?? '');
             $value = sanitize_text_field($row['value'] ?? '');
-            if (!$post_id || empty($type) || empty($value)) { $skipped++; continue; }
+            if (empty($type) || empty($value)) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
 
             update_post_meta($post_id, '_kaf_meta_' . $type, $value);
             $applied++;
         }
-        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => array());
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
     private function apply_lang_code($rows) {
+        // wp-plugin.md#R13
+        if (KAF_Content::multilingual_plugin() !== '') {
+            return array('applied' => 0, 'skipped' => count($rows), 'errors' => array());
+        }
         $applied = 0;
         foreach ($rows as $row) {
             if (empty($row['value'])) continue;
@@ -1445,6 +1485,8 @@ class KAF_SEO_Repair_Apply {
         $singular = is_singular();
         $post_id = $singular ? get_queried_object_id() : 0;
         if ($singular && !$post_id) return;
+        // wp-plugin.md#R12
+        if ($singular && !KAF_Content::post_meta_belongs_here($post_id)) return;
         $pairs = array(
             'canonicals'      => array('_kaf_canonical', '_kaf_url_canonicals'),
             'og_titles'       => array('_kaf_og_title', '_kaf_url_og_titles'),
@@ -1456,6 +1498,8 @@ class KAF_SEO_Repair_Apply {
                 ? get_post_meta($post_id, $keys[0], true)
                 : KAF_Content::get_url_map_value($keys[1]);
             if ($value === '' || $value === false || $value === null) continue;
+            // wp-plugin.md#R15
+            if ($category === 'canonicals' && !KAF_Content::canonical_belongs_here($value)) continue;
             foreach (KAF_Content::seo_framework_filters($category) as $filter) {
                 add_filter($filter, function () use ($value) { return $value; }, 99);
             }
@@ -1493,7 +1537,7 @@ class KAF_SEO_Repair_Apply {
                 echo '<meta property="og:description" content="' . esc_attr($u_og_desc) . '" />' . "\n";
             }
             $u_canonical = KAF_Content::get_url_map_value('_kaf_url_canonicals');
-            if ($u_canonical !== '') {
+            if ($u_canonical !== '' && KAF_Content::canonical_belongs_here($u_canonical)) {
                 echo '<link rel="canonical" href="' . esc_url($u_canonical) . '" />' . "\n";
             }
             $u_schema = KAF_Content::get_url_map_value('_kaf_url_schemas');
@@ -1505,6 +1549,8 @@ class KAF_SEO_Repair_Apply {
         global $post;
         if (!$post) return;
         $post_id = $post->ID;
+        // wp-plugin.md#R12
+        if (!KAF_Content::post_meta_belongs_here($post_id)) return;
 
         $og_title = $this->meta_or_url_map($post_id, '_kaf_og_title', '_kaf_url_og_titles');
         if (!$seo_framework && !empty($og_title)) {
@@ -1517,7 +1563,7 @@ class KAF_SEO_Repair_Apply {
         }
 
         $canonical = $this->meta_or_url_map($post_id, '_kaf_canonical', '_kaf_url_canonicals');
-        if (!$seo_framework && !empty($canonical)) {
+        if (!$seo_framework && !empty($canonical) && KAF_Content::canonical_belongs_here($canonical)) {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
         }
 

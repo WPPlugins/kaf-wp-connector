@@ -50,7 +50,7 @@ class KAF_Content {
 
     public static function seo_framework_mirror_fields($category) {
         $map = array(
-            'titles'           => array('_yoast_wpseo_title', 'rank_math_title', ),
+            'titles'           => array('_yoast_wpseo_title', 'rank_math_title', '_aioseo_title', '_seopress_titles_title'),
             'descriptions'     => array('_yoast_wpseo_metadesc', 'rank_math_description', '_seopress_titles_desc'),
             'canonicals'       => array('_yoast_wpseo_canonical', 'rank_math_canonical_url', '_seopress_robots_canonical'),
             'og_titles'        => array('_yoast_wpseo_opengraph-title', 'rank_math_facebook_title', '_seopress_social_fb_title'),
@@ -167,9 +167,159 @@ class KAF_Content {
         return $path === '' ? '/' : $path;
     }
 
-    public static function get_url_map_value($option_key) {
+    public static function multilingual_plugin() {
+        if (defined('ICL_SITEPRESS_VERSION') || class_exists('SitePress')) return 'wpml';
+        if (function_exists('pll_languages_list')) return 'polylang';
+        return '';
+    }
+
+    public static function active_languages() {
+        $ml = self::multilingual_plugin();
+        if ($ml === 'wpml') {
+            $langs = apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
+            if (!is_array($langs)) return array();
+            return array_values(array_map('strtolower', array_keys($langs)));
+        }
+        if ($ml === 'polylang') {
+            $langs = pll_languages_list();
+            if (!is_array($langs)) return array();
+            return array_values(array_map('strtolower', $langs));
+        }
+        return array();
+    }
+
+    public static function default_language() {
+        $ml = self::multilingual_plugin();
+        if ($ml === 'wpml') {
+            $d = apply_filters('wpml_default_language', null);
+            return is_string($d) ? strtolower($d) : '';
+        }
+        if ($ml === 'polylang' && function_exists('pll_default_language')) {
+            $d = pll_default_language();
+            return is_string($d) ? strtolower($d) : '';
+        }
+        return '';
+    }
+
+    public static function url_language($url) {
+        $langs = self::active_languages();
+        if (empty($langs)) return '';
+        $query = parse_url((string) $url, PHP_URL_QUERY);
+        if (is_string($query) && $query !== '') {
+            parse_str($query, $args);
+            if (!empty($args['lang']) && in_array(strtolower($args['lang']), $langs, true)) {
+                return strtolower($args['lang']);
+            }
+        }
+        $path = self::normalize_kaf_path($url);
+        $segments = explode('/', trim($path, '/'));
+        $first = isset($segments[0]) ? $segments[0] : '';
+        if ($first !== '' && in_array($first, $langs, true)) return $first;
+        return self::default_language();
+    }
+
+    public static function site_host() {
+        $host = parse_url(get_site_url(), PHP_URL_HOST);
+        return is_string($host) ? $host : '';
+    }
+
+    public static function url_host_is_foreign($url) {
+        $host = parse_url((string) $url, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') return false;
+        // wp-plugin.md#R18
+        $home = self::site_host();
+        if ($home === '') return false;
+        $strip = function ($h) { return preg_replace('/^www\./i', '', strtolower($h)); };
+        return $strip($host) !== $strip($home);
+    }
+
+    public static function post_language($post_id) {
+        $ml = self::multilingual_plugin();
+        if ($ml === 'wpml') {
+            $d = apply_filters('wpml_post_language_details', null, intval($post_id));
+            return (is_array($d) && !empty($d['language_code'])) ? strtolower($d['language_code']) : '';
+        }
+        if ($ml === 'polylang' && function_exists('pll_get_post_language')) {
+            $l = pll_get_post_language(intval($post_id));
+            return is_string($l) ? strtolower($l) : '';
+        }
+        return '';
+    }
+
+    public static function switch_language($lang) {
+        if (self::multilingual_plugin() !== 'wpml' || !is_string($lang) || $lang === '') return '';
+        $prev = apply_filters('wpml_current_language', null);
+        do_action('wpml_switch_language', $lang);
+        return is_string($prev) ? $prev : '';
+    }
+
+    public static function resolve_post_id_for_url($url) {
+        if (!is_string($url) || $url === '') return 0;
+        $lang = self::url_language($url);
+        $prev = self::switch_language($lang);
+
+        $id = url_to_postid($url);
+        if ($id <= 0) {
+            $incoming_path = parse_url($url, PHP_URL_PATH);
+            if ($incoming_path) {
+                $id = url_to_postid(home_url($incoming_path));
+            }
+        }
+        // wp-plugin.md#R12
+        if ($id > 0 && !self::post_matches_url($id, $url, $lang)) {
+            $id = 0;
+        }
+
+        if ($prev !== '') self::switch_language($prev);
+
+        return $id > 0 ? $id : 0;
+    }
+
+    public static function post_matches_url($post_id, $url, $lang = '') {
+        $post_id = intval($post_id);
+        if ($post_id <= 0) return false;
+        $permalink = get_permalink($post_id);
+        if (!is_string($permalink) || $permalink === '') return false;
+        $query = parse_url((string) $url, PHP_URL_QUERY);
+        $by_id = false;
+        if (is_string($query) && $query !== '') {
+            parse_str($query, $args);
+            $by_id = !empty($args['p']) || !empty($args['page_id']);
+        }
+        if (!$by_id && self::normalize_kaf_path($permalink) !== self::normalize_kaf_path($url)) return false;
+        if ($lang !== '') {
+            $post_lang = self::post_language($post_id);
+            if ($post_lang !== '' && $post_lang !== $lang) return false;
+        }
+        return true;
+    }
+
+    public static function current_request_path() {
         $req = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-        $path = self::normalize_kaf_path($req);
+        return self::normalize_kaf_path($req);
+    }
+
+    public static function canonical_belongs_here($value) {
+        if (!is_string($value) || $value === '') return false;
+        return self::normalize_kaf_path($value) === self::current_request_path();
+    }
+
+    public static function post_meta_belongs_here($post_id) {
+        $post_id = intval($post_id);
+        $source = get_post_meta($post_id, '_kaf_source_path', true);
+        if (is_string($source) && $source !== '') {
+            return $source === self::current_request_path();
+        }
+        // wp-plugin.md#R15
+        $canonical = get_post_meta($post_id, '_kaf_canonical', true);
+        if (is_string($canonical) && $canonical !== '' && !self::canonical_belongs_here($canonical)) {
+            return false;
+        }
+        return true;
+    }
+
+    public static function get_url_map_value($option_key) {
+        $path = self::current_request_path();
         $map = get_option($option_key);
         if (!is_array($map) || empty($map) || !isset($map[$path])) { return ''; }
         return (string) $map[$path];

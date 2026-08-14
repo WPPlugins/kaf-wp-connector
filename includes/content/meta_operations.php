@@ -22,7 +22,7 @@ class KAF_Meta_Operations {
 
         $url = trailingslashit($url);
 
-        $post_id = url_to_postid($url);
+        $post_id = KAF_Content::resolve_post_id_for_url($url);
 
         $home_url = home_url();
         $home_url_with_slash = trailingslashit($home_url);
@@ -214,7 +214,7 @@ class KAF_Meta_Operations {
 
 	    $url = trailingslashit($url);
 
-	    $post_id = url_to_postid($url);
+	    $post_id = KAF_Content::resolve_post_id_for_url($url);
 
 	    $home_url = home_url();
 	    $home_url_with_slash = trailingslashit($home_url);

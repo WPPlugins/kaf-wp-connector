@@ -31,7 +31,7 @@ class KAF_Link_Rel_Policy {
         if (!$policy) return $content;
         if (empty($content) || strpos($content, '<a ') === false) return $content;
 
-        $site_host = parse_url(get_site_url(), PHP_URL_HOST);
+        $site_host = KAF_Content::site_host();
         $ext = isset($policy['external']) && is_array($policy['external']) ? $policy['external'] : array();
         $int = isset($policy['internal']) && is_array($policy['internal']) ? $policy['internal'] : array();
         $whitelist = isset($ext['whitelist_domains']) && is_array($ext['whitelist_domains']) ? $ext['whitelist_domains'] : array();

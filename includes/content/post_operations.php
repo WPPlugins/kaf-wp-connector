@@ -72,7 +72,7 @@ class KAF_Post_Operations {
 
 	    if (!empty($params['url'])) {
 	        error_log("KAF_Post_Operations: URL parametresi ile post ID aranıyor: " . $params['url']);
-	        $post_id = url_to_postid($params['url']);
+	        $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
 	    }
 	    elseif (!empty($params['id'])) {
 	        error_log("KAF_Post_Operations: ID parametresi ile post ID alınıyor: " . $params['id']);
@@ -252,7 +252,7 @@ class KAF_Post_Operations {
 
 	    if (!empty($params['url'])) {
 	        error_log("KAF_Post_Operations: URL ile post ID aranıyor: " . $params['url']);
-	        $post_id = url_to_postid($params['url']);
+	        $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
 	    }
 	    elseif (!empty($params['post_id'])) {
 	        error_log("KAF_Post_Operations: ID ile post ID alınıyor: " . $params['post_id']);

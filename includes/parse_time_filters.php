@@ -63,7 +63,7 @@ class KAF_Parse_Time_Filters {
         if ($this->bypass_active()) return $content;
         $cfg = $this->config();
         if (empty($cfg['mixed_content_swap'])) return $content;
-        $site_host = parse_url(get_site_url(), PHP_URL_HOST);
+        $site_host = KAF_Content::site_host();
         if (empty($site_host)) return $content;
 
         $pattern = '#(src|href)=([\'"])http://' . preg_quote($site_host, '#') . '#i';

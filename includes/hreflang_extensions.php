@@ -19,13 +19,6 @@ class KAF_Hreflang_Extensions {
         return isset($this->main->crawler_bypass) && $this->main->crawler_bypass->is_crawler_request();
     }
 
-    private function current_url() {
-        $scheme = is_ssl() ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? '';
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
-        return $scheme . '://' . $host . $uri;
-    }
-
     public function render_hreflang() {
         if ($this->bypass_active()) return;
         $raw = get_option($this->map_option, '');
@@ -41,9 +34,10 @@ class KAF_Hreflang_Extensions {
         }
         if (!$pages) return;
 
-        $cur = $this->current_url();
+        // wp-plugin.md#R14
+        $cur = KAF_Content::current_request_path();
         foreach ($pages as $page) {
-            if (empty($page['url']) || $page['url'] !== $cur) continue;
+            if (empty($page['url']) || KAF_Content::normalize_kaf_path($page['url']) !== $cur) continue;
 
             $alternates = isset($page['alternates']) && is_array($page['alternates']) ? $page['alternates'] : array();
             foreach ($alternates as $alt) {
@@ -63,6 +57,8 @@ class KAF_Hreflang_Extensions {
 
     public function filter_language_attributes($output, $doctype) {
         if ($this->bypass_active()) return $output;
+        // wp-plugin.md#R13
+        if (KAF_Content::multilingual_plugin() !== '') return $output;
         $lang = get_option($this->lang_option, '');
         if (empty($lang)) return $output;
 

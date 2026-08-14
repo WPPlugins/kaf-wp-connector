@@ -120,7 +120,7 @@ class KAF_Redirect_Rules {
         if ($this->bypass_active()) return $content;
         $rules = $this->rules();
         if (empty($rules['underscore_to_hyphen']) || empty($content)) return $content;
-        $site_host = parse_url(get_site_url(), PHP_URL_HOST);
+        $site_host = KAF_Content::site_host();
         if (empty($site_host)) return $content;
         return preg_replace_callback('#(href|src)=(["\'])(https?://' . preg_quote($site_host, '#') . '[^"\']*)\2#i', function($m) {
             $attr = $m[1]; $q = $m[2]; $url = $m[3];
