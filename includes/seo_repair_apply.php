@@ -440,6 +440,18 @@ class KAF_SEO_Repair_Apply {
             return new WP_Error('invalid_batch', 'batchId zorunlu.', array('status' => 400));
         }
 
+        // wp-plugin.md#R24
+        $only_paths = array();
+        if (isset($body['urls']) && is_array($body['urls'])) {
+            foreach ($body['urls'] as $u) {
+                $p = KAF_Content::normalize_kaf_path((string) $u);
+                if ($p !== '') $only_paths[$p] = true;
+            }
+            if (empty($only_paths)) {
+                return new WP_Error('invalid_urls', 'urls[] cozumlenemedi.', array('status' => 400));
+            }
+        }
+
         $raw  = get_option('kaf_mutation_history', '');
         $hist = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();
         if (!is_array($hist)) $hist = array();
@@ -461,10 +473,17 @@ class KAF_SEO_Repair_Apply {
             }
             $matched = true;
             $pages = isset($entry['pages']) && is_array($entry['pages']) ? $entry['pages'] : array();
+            $kept_pages = array();
 
             foreach ($pages as $page) {
                 $post_id = isset($page['post_id']) ? intval($page['post_id']) : 0;
                 if ($post_id <= 0) continue;
+                if (!empty($only_paths)) {
+                    $page_url = isset($page['url']) ? (string) $page['url'] : '';
+                    if ($page_url === '') $page_url = (string) get_permalink($post_id);
+                    $page_path = KAF_Content::normalize_kaf_path($page_url);
+                    if (!isset($only_paths[$page_path])) { $kept_pages[] = $page; continue; }
+                }
                 $muts = isset($page['mutations']) && is_array($page['mutations']) ? $page['mutations'] : array();
 
                 foreach ($muts as $mut) {
@@ -511,9 +530,14 @@ class KAF_SEO_Repair_Apply {
                 }
             }
 
+            if (!empty($only_paths) && !empty($kept_pages)) {
+                $entry['pages'] = $kept_pages;
+                $entry['count'] = count($kept_pages);
+                $remaining[] = $entry;
+            }
         }
 
-        $url_restored = $this->restore_url_titles($batch_id);
+        $url_restored = empty($only_paths) ? $this->restore_url_titles($batch_id) : $this->restore_url_titles_for($batch_id, $only_paths);
         if ($url_restored > 0) { $restored += $url_restored; $matched = true; }
 
         update_option('kaf_mutation_history', wp_json_encode($remaining), false);
@@ -609,6 +633,31 @@ class KAF_SEO_Repair_Apply {
         }
         update_option('_kaf_url_titles', $map, false);
         unset($hist[$batch_id]);
+        update_option('_kaf_url_titles_hist', $hist, false);
+        return $n;
+    }
+
+    private function restore_url_titles_for($batch_id, $only_paths) {
+        $hist = get_option('_kaf_url_titles_hist');
+        if (!is_array($hist) || !isset($hist[$batch_id]['items']) || !is_array($hist[$batch_id]['items'])) {
+            return 0;
+        }
+        $map = get_option('_kaf_url_titles');
+        if (!is_array($map)) $map = array();
+        $n = 0;
+        $kept = array();
+        foreach ($hist[$batch_id]['items'] as $it) {
+            $p = isset($it['path']) ? (string) $it['path'] : '';
+            if ($p === '') continue;
+            if (!isset($only_paths[$p])) { $kept[] = $it; continue; }
+            $before = array_key_exists('before', $it) ? $it['before'] : null;
+            if ($before === null || $before === '') { unset($map[$p]); }
+            else { $map[$p] = $before; }
+            $n++;
+        }
+        update_option('_kaf_url_titles', $map, false);
+        if (empty($kept)) unset($hist[$batch_id]);
+        else $hist[$batch_id]['items'] = $kept;
         update_option('_kaf_url_titles_hist', $hist, false);
         return $n;
     }

@@ -285,6 +285,13 @@ class KAF_Content {
         if (is_string($query) && $query !== '') {
             parse_str($query, $args);
             $by_id = !empty($args['p']) || !empty($args['page_id']);
+            // wp-plugin.md#R23
+            if (!$by_id) {
+                $identity = array('p', 'page_id', 'post', 'product', 'attachment_id', 'lang');
+                foreach (array_keys($args) as $key) {
+                    if (!in_array(strtolower((string) $key), $identity, true)) return false;
+                }
+            }
         }
         if (!$by_id && self::normalize_kaf_path($permalink) !== self::normalize_kaf_path($url)) return false;
         if ($lang !== '') {
