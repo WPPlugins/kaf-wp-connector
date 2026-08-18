@@ -223,6 +223,25 @@ class KAF_Content {
         return is_string($host) ? $host : '';
     }
 
+    const BUILDER_RENDERED = 'builder_rendered_page';
+
+    // wp-plugin.md#R25
+    public static function post_builder_kind($post_id) {
+        $post_id = (int) $post_id;
+        if ($post_id <= 0) return '';
+        if (get_post_meta($post_id, '_elementor_edit_mode', true) === 'builder') return 'elementor';
+        if (get_post_meta($post_id, '_et_pb_use_builder', true) === 'on') return 'divi';
+        if (get_post_meta($post_id, '_fl_builder_enabled', true)) return 'beaver';
+        if ((string) get_post_meta($post_id, '_oxygen_lock_post_edit_mode', true) !== '') return 'oxygen';
+        if ((string) get_post_meta($post_id, '_brizy', true) !== '') return 'brizy';
+        return '';
+    }
+
+    // wp-plugin.md#R25
+    public static function post_is_builder_rendered($post_id) {
+        return self::post_builder_kind($post_id) !== '';
+    }
+
     public static function url_host_is_foreign($url) {
         $host = parse_url((string) $url, PHP_URL_HOST);
         if (!is_string($host) || $host === '') return false;

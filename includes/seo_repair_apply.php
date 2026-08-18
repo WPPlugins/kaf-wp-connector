@@ -723,6 +723,14 @@ class KAF_SEO_Repair_Apply {
         );
     }
 
+    private static function builder_rendered_row($post_id, $row) {
+        return array(
+            'id'  => (int) $post_id,
+            'url' => isset($row['url']) ? (string) $row['url'] : '',
+            'msg' => KAF_Content::BUILDER_RENDERED,
+        );
+    }
+
     private function stamp_source_path($post_id, $row) {
         if (!is_array($row) || empty($row['url'])) return;
         // wp-plugin.md#R12
@@ -908,6 +916,12 @@ class KAF_SEO_Repair_Apply {
             if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
+            // wp-plugin.md#R25
+            if (KAF_Content::post_is_builder_rendered($post_id)) {
+                $skipped++;
+                $errors[] = self::builder_rendered_row($post_id, $row);
+                continue;
+            }
             $block = $this->build_related_block($links);
             if ($block === '') { $skipped++; continue; }
 
@@ -950,6 +964,13 @@ class KAF_SEO_Repair_Apply {
             if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
+
+            // wp-plugin.md#R25
+            if (KAF_Content::post_is_builder_rendered($post_id)) {
+                $skipped++;
+                $errors[] = self::builder_rendered_row($post_id, $row);
+                continue;
+            }
 
             if ($this->body_has_layout_markup($post->post_content)
                 && !$this->body_has_layout_markup($body)) {
@@ -1022,6 +1043,12 @@ class KAF_SEO_Repair_Apply {
             $reused = null;
             if (!empty($existing)) {
                 $ex = $existing[0];
+                // wp-plugin.md#R25
+                if (KAF_Content::post_is_builder_rendered($ex->ID)) {
+                    $skipped++;
+                    $errors[] = self::builder_rendered_row($ex->ID, $row);
+                    continue;
+                }
                 if (in_array($ex->post_status, array('draft', 'pending', 'auto-draft'), true)) {
 
                     global $wpdb;

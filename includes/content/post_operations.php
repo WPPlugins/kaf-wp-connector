@@ -92,6 +92,15 @@ class KAF_Post_Operations {
 
 	    error_log("KAF_Post_Operations: İçerik güncellenecek. Post ID: " . $post_id);
 
+	    // wp-plugin.md#R25
+	    if (isset($params['content']) && KAF_Content::post_is_builder_rendered($post_id)) {
+	        return new WP_Error(
+	            KAF_Content::BUILDER_RENDERED,
+	            'Bu içerik bir sayfa oluşturucu ile kurulmuş; gövdesi dışarıdan değiştirilmez.',
+	            array('status' => 409)
+	        );
+	    }
+
 	    $post_data = array('ID' => $post_id);
 
 	    if (isset($params['title'])) {
@@ -274,7 +283,8 @@ class KAF_Post_Operations {
 	    $page_builder = 'standard';
 	    $builder_data = null;
 
-	    if (get_post_meta($post_id, '_elementor_edit_mode', true) === 'builder') {
+	    // wp-plugin.md#R25
+	    if (KAF_Content::post_builder_kind($post_id) === 'elementor') {
 	        error_log("KAF_Post_Operations: Elementor sayfası tespit edildi. Post ID: " . $post_id);
 	        $page_builder = 'elementor';
 	        $elementor_json = get_post_meta($post_id, '_elementor_data', true);
@@ -295,12 +305,14 @@ class KAF_Post_Operations {
 	    }
 
 	    return new WP_REST_Response(array(
-	        'success'       => true,
-	        'post_id'       => $post_id,
-	        'content'       => $raw_content,
-	        'page_builder'  => $page_builder,
-	        'builder_data'  => $builder_data,
-	        'categories'    => $categories
+	        'success'          => true,
+	        'post_id'          => $post_id,
+	        'content'          => $raw_content,
+	        'page_builder'     => $page_builder,
+	        // wp-plugin.md#R25
+	        'builder_rendered' => KAF_Content::post_is_builder_rendered($post_id),
+	        'builder_data'     => $builder_data,
+	        'categories'       => $categories
 	    ), 200);
 	}
 
