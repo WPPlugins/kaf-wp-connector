@@ -42,6 +42,7 @@ class KAF_SEO_Repair_Apply {
             }
             $applied++;
         }
+        KAF_Content::capture_pristine_option('kaf_security_headers'); // wp-plugin.md#R26
         update_option('kaf_security_headers', wp_json_encode($cfg));
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
@@ -96,6 +97,7 @@ class KAF_SEO_Repair_Apply {
             $merged .= '/* ' . KAF_Css_Guard::BLOCK_MARKER . ' — ' . $stamp . " */\n" . $block . "\n";
         }
 
+        KAF_Content::capture_pristine_option('kaf_custom_css'); // wp-plugin.md#R26
         update_option('kaf_custom_css', trim($merged));
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
@@ -241,6 +243,8 @@ class KAF_SEO_Repair_Apply {
             $rows = array_slice($body[$key], 0, self::BATCH_CAP);
 
             $snapshot = $this->capture_pre_post_meta($key, $rows);
+            // wp-plugin.md#R26
+            KAF_Content::capture_pristine_batch($key, $snapshot);
 
             $results[$key] = $this->$method($rows);
 
@@ -428,6 +432,48 @@ class KAF_SEO_Repair_Apply {
             }
         }
         return $out;
+    }
+
+    // wp-plugin.md#R26
+    public function restore_pristine($request) {
+        $params = $request->get_params();
+        $post_id = isset($params['post_id']) ? (int) $params['post_id'] : 0;
+        if ($post_id <= 0 && !empty($params['url'])) {
+            $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
+        }
+        if ($post_id <= 0 || !get_post($post_id)) {
+            return new WP_Error('post_not_found', 'İçerik bulunamadı.', array('status' => 404));
+        }
+
+        $istenen = (isset($params['categories']) && is_array($params['categories']))
+            ? array_map('strval', $params['categories'])
+            : KAF_Content::pristine_categories($post_id);
+
+        $geri = array(); $atlanan = array();
+        foreach ($istenen as $kategori) {
+            $deger = KAF_Content::read_pristine($post_id, $kategori);
+            if ($deger === null) { $atlanan[] = $kategori; continue; }
+
+            if ($kategori === 'content_body') {
+                wp_update_post(array('ID' => $post_id, 'post_content' => (string) $deger), true);
+            } elseif ($kategori === 'post_slug') {
+                wp_update_post(array('ID' => $post_id, 'post_name' => sanitize_title((string) $deger)), true);
+            } elseif (isset(self::$meta_field_map[$kategori])) {
+                $alan = self::$meta_field_map[$kategori];
+                if ($deger === '') { delete_post_meta($post_id, $alan); }
+                else { update_post_meta($post_id, $alan, $deger); }
+            } else {
+                $atlanan[] = $kategori; continue;
+            }
+            $geri[] = $kategori;
+        }
+
+        return new WP_REST_Response(array(
+            'success'  => true,
+            'post_id'  => $post_id,
+            'restored' => $geri,
+            'skipped'  => $atlanan,
+        ), 200);
     }
 
     public function restore_batch($request) {
@@ -886,6 +932,7 @@ class KAF_SEO_Repair_Apply {
             }
             $applied++;
         }
+        KAF_Content::capture_pristine_option('kaf_removals'); // wp-plugin.md#R26
         update_option('kaf_removals', wp_json_encode($map));
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
@@ -941,6 +988,7 @@ class KAF_SEO_Repair_Apply {
             $registry[(string) ($row['url'] ?? $post_id)] = $clean;
             $applied++;
         }
+        KAF_Content::capture_pristine_option('kaf_internal_links'); // wp-plugin.md#R26
         update_option('kaf_internal_links', wp_json_encode($registry), false);
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
@@ -1300,6 +1348,7 @@ class KAF_SEO_Repair_Apply {
                 $applied++;
             }
         }
+        KAF_Content::capture_pristine_option('kaf_redirect_rules'); // wp-plugin.md#R26
         update_option('kaf_redirect_rules', wp_json_encode($rules));
         return array('applied' => $applied, 'skipped' => 0, 'errors' => array());
     }
@@ -1465,6 +1514,7 @@ class KAF_SEO_Repair_Apply {
         foreach ($rows as $row) {
             if (empty($row['value'])) continue;
 
+            KAF_Content::capture_pristine_option('kaf_lang_code'); // wp-plugin.md#R26
             update_option('kaf_lang_code', sanitize_text_field($row['value']));
             $applied++;
         }
@@ -1476,6 +1526,7 @@ class KAF_SEO_Repair_Apply {
         $applied = 0;
         foreach ($rows as $row) {
             if (empty($row['value'])) continue;
+            KAF_Content::capture_pristine_option('kaf_image_loading_policy'); // wp-plugin.md#R26
             update_option('kaf_image_loading_policy', sanitize_text_field($row['value']));
             $applied++;
         }

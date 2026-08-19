@@ -428,6 +428,13 @@ class KAF_API {
 		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
+		// wp-plugin.md#R26
+		register_rest_route('kaf/v1', '/seo-repair/restore-pristine', array(
+		    'methods' => 'POST',
+		    'callback' => array($this->main->seo_repair_apply, 'restore_pristine'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
 		register_rest_route('kaf/v1', '/seo-repair/parse-time-config', array(
 		    array(
 		        'methods' => 'POST',

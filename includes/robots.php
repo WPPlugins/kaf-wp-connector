@@ -83,6 +83,7 @@ class KAF_Robots {
 
 	    error_log("KAF_Robots: Dosyaya ve veritabanına yazılacak nihai içerik oluşturuldu.");
 
+	    KAF_Content::capture_pristine_option('kaf_robots_txt_content'); // wp-plugin.md#R26
 	    $db_updated = update_option('kaf_robots_txt_content', $content_to_write);
 
 	    if ($db_updated) {
@@ -135,6 +136,7 @@ class KAF_Robots {
 	        }
 	    }
 
+	    KAF_Content::capture_pristine_option('kaf_sitemap_urls'); // wp-plugin.md#R26
 	    update_option('kaf_sitemap_urls', $clean_urls);
 
 	    $robots_path = ABSPATH . 'robots.txt';

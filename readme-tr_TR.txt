@@ -4,7 +4,7 @@ Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.4.33
+Stable tag: 1.4.35
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,12 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.35 =
+* Her değişiklikten önce orijinal değerler saklanır; içerik her zaman geri yüklenebilir.
+
+= 1.4.34 =
+* İçerik güncelleme işleyişi iyileştirildi.
 
 = 1.4.33 =
 * İçerik güncellemeleri, sayfa oluşturucu ile hazırlanmış sayfalarda atlanır.

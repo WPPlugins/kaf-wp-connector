@@ -92,13 +92,21 @@ class KAF_Post_Operations {
 
 	    error_log("KAF_Post_Operations: İçerik güncellenecek. Post ID: " . $post_id);
 
+	    // wp-plugin.md#R25.1
+	    $repair_builder = !empty($params['repair_builder_body']);
 	    // wp-plugin.md#R25
-	    if (isset($params['content']) && KAF_Content::post_is_builder_rendered($post_id)) {
+	    if (isset($params['content']) && !$repair_builder && KAF_Content::post_is_builder_rendered($post_id)) {
 	        return new WP_Error(
 	            KAF_Content::BUILDER_RENDERED,
 	            'Bu içerik bir sayfa oluşturucu ile kurulmuş; gövdesi dışarıdan değiştirilmez.',
 	            array('status' => 409)
 	        );
+	    }
+
+	    // wp-plugin.md#R26
+	    if (isset($params['content'])) {
+	        $mevcut = get_post($post_id);
+	        if ($mevcut) KAF_Content::capture_pristine($post_id, 'content_body', (string) $mevcut->post_content);
 	    }
 
 	    $post_data = array('ID' => $post_id);

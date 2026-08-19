@@ -225,6 +225,60 @@ class KAF_Content {
 
     const BUILDER_RENDERED = 'builder_rendered_page';
 
+    // wp-plugin.md#R26
+    const PRISTINE_PREFIX = '_kaf_pristine_';
+    const PRISTINE_OPTION_PREFIX = 'kaf_pristine_';
+
+    public static function pristine_key($category) {
+        return self::PRISTINE_PREFIX . preg_replace('/[^a-z0-9_]/', '', strtolower((string) $category));
+    }
+
+    // wp-plugin.md#R26
+    public static function capture_pristine($post_id, $category, $value) {
+        $post_id = (int) $post_id;
+        if ($post_id <= 0 || $value === null) return false;
+        $key = self::pristine_key($category);
+        if ($key === self::PRISTINE_PREFIX) return false;
+        if (metadata_exists('post', $post_id, $key)) return false;
+        return (bool) add_post_meta($post_id, $key, $value, true);
+    }
+
+    public static function capture_pristine_batch($category, $snapshot) {
+        if (!is_array($snapshot)) return 0;
+        $n = 0;
+        foreach ($snapshot as $post_id => $value) {
+            if (self::capture_pristine($post_id, $category, $value)) $n++;
+        }
+        return $n;
+    }
+
+    // wp-plugin.md#R26
+    public static function capture_pristine_option($option) {
+        $option = (string) $option;
+        if ($option === '') return false;
+        $key = self::PRISTINE_OPTION_PREFIX . $option;
+        if (get_option($key, null) !== null) return false;
+        return (bool) add_option($key, get_option($option, ''), '', false);
+    }
+
+    public static function read_pristine($post_id, $category) {
+        $post_id = (int) $post_id;
+        if ($post_id <= 0) return null;
+        $key = self::pristine_key($category);
+        if (!metadata_exists('post', $post_id, $key)) return null;
+        return get_post_meta($post_id, $key, true);
+    }
+
+    public static function pristine_categories($post_id) {
+        $out = array();
+        foreach (get_post_meta((int) $post_id) as $key => $_v) {
+            if (strpos($key, self::PRISTINE_PREFIX) === 0) {
+                $out[] = substr($key, strlen(self::PRISTINE_PREFIX));
+            }
+        }
+        return $out;
+    }
+
     // wp-plugin.md#R25
     public static function post_builder_kind($post_id) {
         $post_id = (int) $post_id;
