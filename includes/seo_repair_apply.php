@@ -8,6 +8,7 @@ class KAF_SEO_Repair_Apply {
     private $main;
 
     private $current_batch_id = null;
+    private $pending_removals = array();
     const BATCH_CAP = 100;
     const UNRESOLVED_TARGET = 'unresolved_target';
 
@@ -27,6 +28,61 @@ class KAF_SEO_Repair_Apply {
         add_action('send_headers', array($this, 'render_security_headers'));
 
         add_action('wp_head', array($this, 'render_custom_css'), 99);
+
+        // wp-plugin.md#R27
+        add_action('wp_head', array($this, 'kaf_removals_buffer_start'), 0);
+        add_action('wp_head', array($this, 'kaf_removals_buffer_end'), PHP_INT_MAX);
+    }
+
+    // wp-plugin.md#R27
+    private static $removal_targets = array(
+        'duplicate_title'          => '#<title\b[^>]*>.*?</title\s*>#is',
+        'duplicate_description'    => '#<meta\b[^>]*\bname\s*=\s*(["\'])description\1[^>]*>#i',
+        'duplicate_canonical'      => '#<link\b[^>]*\brel\s*=\s*(["\'])canonical\1[^>]*>#i',
+        'duplicate_og_description' => '#<meta\b[^>]*\bproperty\s*=\s*(["\'])og:description\1[^>]*>#i',
+        'duplicate_og_title'       => '#<meta\b[^>]*\bproperty\s*=\s*(["\'])og:title\1[^>]*>#i',
+    );
+
+    // wp-plugin.md#R27
+    private function removals_for_current_url() {
+        $map = json_decode(get_option('kaf_removals', 'null'), true);
+        if (!is_array($map) || empty($map)) return array();
+        $current = home_url(add_query_arg(array(), $GLOBALS['wp']->request ? $GLOBALS['wp']->request : ''));
+        foreach ($map as $url => $targets) {
+            if (!is_array($targets)) continue;
+            if (untrailingslashit($url) === untrailingslashit($current)) return $targets;
+        }
+        return array();
+    }
+
+    // wp-plugin.md#R27
+    public function kaf_removals_buffer_start() {
+        $this->pending_removals = $this->removals_for_current_url();
+        if (empty($this->pending_removals)) return;
+        ob_start();
+    }
+
+    // wp-plugin.md#R27
+    public function kaf_removals_buffer_end() {
+        if (empty($this->pending_removals)) return;
+        $html = ob_get_clean();
+        if (!is_string($html) || $html === '') { echo $html; return; }
+        foreach ($this->pending_removals as $target) {
+            if (!isset(self::$removal_targets[$target])) continue;
+            $html = self::drop_repeats($html, self::$removal_targets[$target]);
+        }
+        $this->pending_removals = array();
+        echo $html;
+    }
+
+    // wp-plugin.md#R27
+    private static function drop_repeats($html, $pattern) {
+        if (!preg_match_all($pattern, $html, $m, PREG_OFFSET_CAPTURE)) return $html;
+        if (count($m[0]) < 2) return $html;
+        for ($i = count($m[0]) - 1; $i >= 1; $i--) {
+            $html = substr_replace($html, '', $m[0][$i][1], strlen($m[0][$i][0]));
+        }
+        return $html;
     }
 
     private function apply_security_headers($rows) {
