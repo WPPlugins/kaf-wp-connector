@@ -153,7 +153,8 @@ class KAF_Post_Operations {
 	        }
 
 	        $original_post = get_post($post_id);
-	        $backup_key = '_kaf_ai_backup_' . time();
+	        // wp-plugin.md#R26
+	        $backup_key = self::next_backup_key($post_id);
 	        update_post_meta($post_id, $backup_key, $original_post->post_content);
 	        error_log("KAF_Post_Operations: Orijinal içerik yedeklendi. Post ID: " . $post_id . " - Yedek Anahtarı: " . $backup_key);
 	    }
@@ -260,6 +261,17 @@ class KAF_Post_Operations {
 	        'post_id' => $post_id,
 	        'message' => 'İçerik yedekten başarıyla geri yüklendi.'
 	    ), 200);
+	}
+
+	// wp-plugin.md#R26
+	private static function next_backup_key($post_id) {
+		list($usec, $sec) = explode(' ', microtime());
+		$taban = sprintf('%010d%06d', (int) $sec, (int) round(((float) $usec) * 1000000));
+		for ($i = 0; $i < 100; $i++) {
+			$key = '_kaf_ai_backup_' . $taban . sprintf('%02d', $i);
+			if (!metadata_exists('post', $post_id, $key)) return $key;
+		}
+		return '_kaf_ai_backup_' . $taban . '99';
 	}
 
 	public function get_content($request) {

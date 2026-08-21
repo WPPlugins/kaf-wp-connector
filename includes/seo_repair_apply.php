@@ -29,9 +29,31 @@ class KAF_SEO_Repair_Apply {
 
         add_action('wp_head', array($this, 'render_custom_css'), 99);
 
+        // wp-plugin.md#R28
+        add_filter('wp_robots', array($this, 'apply_meta_robots_directive'), 20);
+
         // wp-plugin.md#R27
         add_action('wp_head', array($this, 'kaf_removals_buffer_start'), 0);
         add_action('wp_head', array($this, 'kaf_removals_buffer_end'), PHP_INT_MAX);
+    }
+
+    // wp-plugin.md#R28
+    public function apply_meta_robots_directive($robots) {
+        if (!is_singular()) return $robots;
+        $post_id = get_queried_object_id();
+        if (!$post_id) return $robots;
+        if (!KAF_Content::post_meta_belongs_here($post_id)) return $robots;
+        $value = get_post_meta($post_id, '_kaf_meta_robots', true);
+        if (empty($value)) return $robots;
+        $out = is_array($robots) ? $robots : array();
+        foreach (array('index', 'noindex', 'follow', 'nofollow') as $t) unset($out[$t]);
+        foreach (array_map('trim', explode(',', $value)) as $token) {
+            if ($token === '') continue;
+            $parts = explode(':', $token, 2);
+            $ad = strtolower($parts[0]);
+            $out[$ad] = count($parts) > 1 ? $parts[1] : true;
+        }
+        return $out;
     }
 
     // wp-plugin.md#R27
@@ -900,7 +922,7 @@ class KAF_SEO_Repair_Apply {
     }
 
     private function apply_meta_robots($rows) {
-        $allowed_tokens = array('index', 'noindex', 'follow', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'max-snippet', 'max-image-preview', 'max-video-preview');
+        $allowed_tokens = KAF_Content::robots_allowed_tokens();
         return $this->each($rows, function ($row) use ($allowed_tokens) {
             $post_id = $this->resolve_post_id($row);
             $value   = sanitize_text_field($row['value'] ?? '');
@@ -916,6 +938,11 @@ class KAF_SEO_Repair_Apply {
                 }
             }
             update_post_meta($post_id, '_kaf_meta_robots', $value);
+            // wp-plugin.md#R28
+            foreach (KAF_Content::robots_framework_meta($value) as $meta_key => $meta_value) {
+                if ($meta_value === '' || $meta_value === array()) { delete_post_meta($post_id, $meta_key); continue; }
+                update_post_meta($post_id, $meta_key, $meta_value);
+            }
             return true;
         });
     }

@@ -18,6 +18,29 @@ class KAF_Content {
         return isset($map[$category]) ? $map[$category] : '';
     }
 
+    // wp-plugin.md#R28
+    public static function robots_allowed_tokens() {
+        return array('index', 'noindex', 'follow', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'max-snippet', 'max-image-preview', 'max-video-preview');
+    }
+
+    // wp-plugin.md#R28
+    public static function robots_framework_meta($value) {
+        $tokens = array();
+        foreach (array_map('trim', explode(',', (string) $value)) as $t) {
+            $t = strtolower(explode(':', $t)[0]);
+            if ($t !== '') $tokens[] = $t;
+        }
+        $noindex  = in_array('noindex', $tokens, true);
+        $nofollow = in_array('nofollow', $tokens, true);
+        return array(
+            '_yoast_wpseo_meta-robots-noindex'  => $noindex ? '1' : '2',
+            '_yoast_wpseo_meta-robots-nofollow' => $nofollow ? '1' : '0',
+            'rank_math_robots'                  => array_values(array_intersect($tokens, self::robots_allowed_tokens())),
+            '_seopress_robots_index'            => $noindex ? 'yes' : '',
+            '_seopress_robots_follow'           => $nofollow ? 'yes' : '',
+        );
+    }
+
     public static function seo_framework_array_filters($category) {
         $map = array(
             'og_titles'       => array('aioseo_facebook_tags' => 'og:title'),
@@ -381,6 +404,8 @@ class KAF_Content {
 
     public static function canonical_belongs_here($value) {
         if (!is_string($value) || $value === '') return false;
+        // wp-plugin.md#R15
+        if (self::url_host_is_foreign($value)) return false;
         return self::normalize_kaf_path($value) === self::current_request_path();
     }
 
