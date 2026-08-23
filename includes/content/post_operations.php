@@ -94,6 +94,30 @@ class KAF_Post_Operations {
 
 	    // wp-plugin.md#R25.1
 	    $repair_builder = !empty($params['repair_builder_body']);
+
+	    // wp-plugin.md#R29.2
+	    if (isset($params['content']) && !$repair_builder) {
+	        $kind = KAF_Content::post_builder_kind($post_id);
+	        if ($kind !== '' && KAF_BuilderBody::supports($kind)) {
+	            $res = KAF_BuilderBody::write($post_id, $kind, (string) $params['content']);
+	            if (!empty($res['ok'])) {
+	                return new WP_REST_Response(array(
+	                    'success'   => true,
+	                    'post_id'   => $post_id,
+	                    'target'    => 'builder',
+	                    'widget_id' => $res['widget_id'],
+	                ), 200);
+	            }
+	            if (!$repair_builder) {
+	                return new WP_Error(
+	                    KAF_Content::BUILDER_RENDERED,
+	                    'Bu içerik bir sayfa oluşturucu ile kurulmuş; gövdesi dışarıdan değiştirilmez.',
+	                    array('status' => 409)
+	                );
+	            }
+	        }
+	    }
+
 	    // wp-plugin.md#R25
 	    if (isset($params['content']) && !$repair_builder && KAF_Content::post_is_builder_rendered($post_id)) {
 	        return new WP_Error(
@@ -331,10 +355,51 @@ class KAF_Post_Operations {
 	        'page_builder'     => $page_builder,
 	        // wp-plugin.md#R25
 	        'builder_rendered' => KAF_Content::post_is_builder_rendered($post_id),
+	        // wp-plugin.md#R29
+	        'builder_body'     => KAF_BuilderBody::read_body($post_id, KAF_Content::post_builder_kind($post_id)),
 	        'builder_data'     => $builder_data,
 	        'categories'       => $categories
 	    ), 200);
 	}
+
+    // wp-plugin.md#R30
+    public function list_backups($request) {
+        $params = $request->get_params();
+        $post_id = 0;
+        if (!empty($params['url'])) {
+            $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
+        } elseif (!empty($params['id'])) {
+            $post_id = (int) $params['id'];
+        }
+        if ($post_id <= 0) {
+            return new WP_Error(
+                'post_not_found',
+                'Belirtilen URL veya ID ile eşleşen bir içerik bulunamadı.',
+                array('status' => 404)
+            );
+        }
+
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s ORDER BY meta_key ASC",
+            $post_id,
+            '_kaf_ai_backup_%'
+        ));
+
+        $backups = array();
+        foreach ((array) $rows as $r) {
+            $backups[] = array(
+                'key'     => $r->meta_key,
+                'content' => $r->meta_value,
+            );
+        }
+
+        return new WP_REST_Response(array(
+            'success'  => true,
+            'post_id'  => $post_id,
+            'backups'  => $backups,
+        ), 200);
+    }
 
     public function change_status($request) {
         $params = $request->get_params();

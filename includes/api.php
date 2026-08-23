@@ -110,6 +110,17 @@ class KAF_API {
 		    )
 		));
 
+		// wp-plugin.md#R30
+		register_rest_route('kaf/v1', '/content/backups', array(
+		    'methods' => 'GET',
+		    'callback' => array($this->main->content, 'list_backups'),
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array(
+		        'url' => array('required' => false, 'type' => 'string'),
+		        'id'  => array('required' => false, 'type' => 'integer'),
+		    )
+		));
+
 		register_rest_route('kaf/v1', '/content/restore-backup', array(
 		    'methods' => 'POST',
 		    'callback' => array($this->main->content, 'restore_content_from_backup'),

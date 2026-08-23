@@ -847,11 +847,14 @@ class KAF_SEO_Repair_Apply {
         );
     }
 
-    private static function builder_rendered_row($post_id, $row) {
+    private static function builder_rendered_row($post_id, $row, $reason = '') {
+        $reason = (string) $reason;
         return array(
             'id'  => (int) $post_id,
             'url' => isset($row['url']) ? (string) $row['url'] : '',
-            'msg' => KAF_Content::BUILDER_RENDERED,
+            'msg' => $reason === ''
+                ? KAF_Content::BUILDER_RENDERED
+                : KAF_Content::BUILDER_RENDERED . ':' . $reason,
         );
     }
 
@@ -1096,10 +1099,16 @@ class KAF_SEO_Repair_Apply {
             $post = get_post($post_id);
             if (!$post) { $skipped++; continue; }
 
-            // wp-plugin.md#R25
-            if (KAF_Content::post_is_builder_rendered($post_id)) {
+            // wp-plugin.md#R29
+            $builder_kind = KAF_Content::post_builder_kind($post_id);
+            if ($builder_kind !== '') {
+                $written = KAF_BuilderBody::write($post_id, $builder_kind, $body);
+                if (!empty($written['ok'])) {
+                    $applied++;
+                    continue;
+                }
                 $skipped++;
-                $errors[] = self::builder_rendered_row($post_id, $row);
+                $errors[] = self::builder_rendered_row($post_id, $row, $written['reason']);
                 continue;
             }
 

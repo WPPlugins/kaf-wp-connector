@@ -644,6 +644,11 @@ class KAF_Content {
     return $this->headings_operations->update_headings($request);
 	}
 
+	// wp-plugin.md#R30
+	public function list_backups($request) {
+	    return $this->post_operations->list_backups($request);
+	}
+
 	public function restore_content_from_backup($request) {
 	    return $this->post_operations->restore_content_from_backup($request);
 	}
