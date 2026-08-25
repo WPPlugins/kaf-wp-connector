@@ -6,6 +6,10 @@ if (!defined('ABSPATH')) {
 
 class KAF_Content {
     private $main;
+    private $post_operations;
+    private $category_operations;
+    private $meta_operations;
+    private $headings_operations;
 
     public static function aioseo_model_field($category) {
         $map = array(
