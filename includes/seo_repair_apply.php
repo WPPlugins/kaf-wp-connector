@@ -1142,6 +1142,11 @@ class KAF_SEO_Repair_Apply {
             if (is_wp_error($updated)) {
                 $errors[] = array('id' => $post_id, 'url' => isset($row['url']) ? (string) $row['url'] : '', 'msg' => $updated->get_error_message());
             } else {
+                $cover_url = isset($row['featured_image_url']) && is_string($row['featured_image_url']) ? trim($row['featured_image_url']) : '';
+                if (!empty($cover_url) && !has_post_thumbnail($post_id)) {
+                    $cover_id = $this->sideload_featured_image($cover_url, $post_id, get_the_title($post_id));
+                    if ($cover_id) { set_post_thumbnail($post_id, (int) $cover_id); }
+                }
                 $applied++;
             }
         }
