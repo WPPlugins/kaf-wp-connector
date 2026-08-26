@@ -5,10 +5,81 @@ if (!defined('ABSPATH')) {
 }
 
 class KAF_Media {
+    const OPTIMIZED_SUBDIR = 'kaf-optimized';
+
     private $main;
 
     public function __construct($main) {
         $this->main = $main;
+    }
+
+    public static function local_path_for_url($src) {
+        if (!is_string($src) || $src === '') return '';
+        $upload = wp_upload_dir();
+        if (empty($upload['baseurl']) || empty($upload['basedir'])) return '';
+        $normalized = preg_replace('#^https?://#i', '//', $src);
+        $baseurl = preg_replace('#^https?://#i', '//', $upload['baseurl']);
+        if (strpos($normalized, $baseurl) !== 0) return '';
+        $relative = ltrim(substr($normalized, strlen($baseurl)), '/');
+        $relative = explode('?', $relative);
+        $relative = $relative[0];
+        if ($relative === '' || strpos($relative, '..') !== false) return '';
+        if (strpos($relative, self::OPTIMIZED_SUBDIR . '/') === 0) return '';
+        $path = trailingslashit($upload['basedir']) . $relative;
+        return file_exists($path) ? $path : '';
+    }
+
+    public static function build_optimized($src, $max_w, $max_h) {
+        $max_w = (int) $max_w;
+        $max_h = (int) $max_h;
+        if ($max_w <= 0 || $max_h <= 0) return false;
+
+        $file = self::local_path_for_url($src);
+        if ($file === '') return false;
+
+        $upload = wp_upload_dir();
+        $dir = trailingslashit($upload['basedir']) . self::OPTIMIZED_SUBDIR;
+        if (!wp_mkdir_p($dir)) return false;
+
+        $editor = wp_get_image_editor($file);
+        if (is_wp_error($editor)) return false;
+
+        $mime = 'image/webp';
+        if (!method_exists($editor, 'supports_mime_type') || !$editor->supports_mime_type($mime)) {
+            $mime = (string) wp_check_filetype(basename($file))['type'];
+            if ($mime === '') return false;
+        }
+        $ext = $mime === 'image/webp' ? 'webp' : pathinfo($file, PATHINFO_EXTENSION);
+        if ($ext === '') return false;
+
+        $name = 'kaf-' . md5($file . '|' . $max_w . 'x' . $max_h . '|' . $mime) . '.' . $ext;
+        $target = trailingslashit($dir) . $name;
+        $url = trailingslashit($upload['baseurl']) . self::OPTIMIZED_SUBDIR . '/' . $name;
+
+        if (file_exists($target)) {
+            $size = @getimagesize($target);
+            if (is_array($size)) {
+                return array('url' => $url, 'width' => (int) $size[0], 'height' => (int) $size[1]);
+            }
+            @unlink($target);
+        }
+
+        $resized = $editor->resize($max_w, $max_h, false);
+        if (is_wp_error($resized)) return false;
+
+        $saved = $editor->save($target, $mime);
+        if (is_wp_error($saved) || empty($saved['path']) || !file_exists($saved['path'])) return false;
+
+        if (filesize($saved['path']) >= filesize($file)) {
+            @unlink($saved['path']);
+            return false;
+        }
+
+        return array(
+            'url'    => trailingslashit($upload['baseurl']) . self::OPTIMIZED_SUBDIR . '/' . basename($saved['path']),
+            'width'  => (int) $saved['width'],
+            'height' => (int) $saved['height'],
+        );
     }
 
     public function upload_media($request) {

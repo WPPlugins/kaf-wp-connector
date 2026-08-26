@@ -120,6 +120,7 @@ class KAF_Policies {
             '_kaf_image_alt_map'       => 'Görsel ALT (eşleme)',
             '_kaf_image_loading_map'   => 'Lazy Loading (eşleme)',
             '_kaf_image_alt_patterns'  => 'Görsel ALT (desen)',
+            '_kaf_image_optimized_map' => 'Görsel Optimizasyonu (eşleme)',
         );
         ?>
         <section id="post-meta" class="kaf-policy-section">

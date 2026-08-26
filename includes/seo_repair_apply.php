@@ -10,6 +10,7 @@ class KAF_SEO_Repair_Apply {
     private $current_batch_id = null;
     private $pending_removals = array();
     const BATCH_CAP = 100;
+    const OPTIMIZE_CAP = 20;
     const UNRESOLVED_TARGET = 'unresolved_target';
 
     public function __construct($main) {
@@ -191,6 +192,19 @@ class KAF_SEO_Repair_Apply {
         echo '<style id="kaf-custom-css">' . "\n" . implode("\n", $blocks) . "\n" . '</style>' . "\n";
     }
 
+    private static function write_attr($attrs, $name, $value) {
+        $value = esc_attr($value);
+        $pattern = '/\\b' . preg_quote($name, '/') . '=(["\']).*?\\1/i';
+        if (preg_match($pattern, $attrs)) {
+            return preg_replace($pattern, $name . '="' . $value . '"', $attrs, 1);
+        }
+        return $attrs . ' ' . $name . '="' . $value . '"';
+    }
+
+    private static function drop_attr($attrs, $name) {
+        return preg_replace('/\\s\\b' . preg_quote($name, '/') . '=(["\']).*?\\1/i', '', $attrs);
+    }
+
     private static function write_alt_attr($attrs, $alt) {
         $value = esc_attr($alt);
         if ($value === '') return $attrs;
@@ -211,14 +225,16 @@ class KAF_SEO_Repair_Apply {
         $alt_map = get_post_meta($post->ID, '_kaf_image_alt_map', true);
         $loading_map = get_post_meta($post->ID, '_kaf_image_loading_map', true);
         $alt_patterns = get_post_meta($post->ID, '_kaf_image_alt_patterns', true);
+        $optimized_map = get_post_meta($post->ID, '_kaf_image_optimized_map', true);
         if (!is_array($alt_map)) $alt_map = array();
         if (!is_array($loading_map)) $loading_map = array();
         if (!is_array($alt_patterns)) $alt_patterns = array();
-        if (empty($alt_map) && empty($loading_map) && empty($alt_patterns)) return $content;
+        if (!is_array($optimized_map)) $optimized_map = array();
+        if (empty($alt_map) && empty($loading_map) && empty($alt_patterns) && empty($optimized_map)) return $content;
 
         $pattern_used = array();
 
-        $content = preg_replace_callback('#<img([^>]*?)src=(["\'])([^"\']+)\2([^>]*?)>#i', function($m) use ($alt_map, $loading_map, $alt_patterns, &$pattern_used) {
+        $content = preg_replace_callback('#<img([^>]*?)src=(["\'])([^"\']+)\2([^>]*?)>#i', function($m) use ($alt_map, $loading_map, $alt_patterns, $optimized_map, &$pattern_used) {
             $pre = $m[1]; $q = $m[2]; $src = $m[3]; $post = $m[4];
             $all_attrs = $pre . $post;
 
@@ -248,7 +264,19 @@ class KAF_SEO_Repair_Apply {
                     $all_attrs .= ' loading="' . $new_loading . '"';
                 }
             }
-            return '<img' . $all_attrs . ' src=' . $q . $src . $q . '>';
+            $out_src = $src;
+            if (isset($optimized_map[$src]) && !empty($optimized_map[$src]['url'])) {
+                $out_src = $optimized_map[$src]['url'];
+                $all_attrs = self::drop_attr($all_attrs, 'srcset');
+                $all_attrs = self::drop_attr($all_attrs, 'sizes');
+                if (!empty($optimized_map[$src]['width'])) {
+                    $all_attrs = self::write_attr($all_attrs, 'width', (int) $optimized_map[$src]['width']);
+                }
+                if (!empty($optimized_map[$src]['height'])) {
+                    $all_attrs = self::write_attr($all_attrs, 'height', (int) $optimized_map[$src]['height']);
+                }
+            }
+            return '<img' . $all_attrs . ' src=' . $q . $out_src . $q . '>';
         }, $content);
         return $content;
     }
@@ -297,6 +325,7 @@ class KAF_SEO_Repair_Apply {
             'image_alt_by_src'     => 'apply_image_alt_by_src',
             'image_alt_patterns'   => 'apply_image_alt_patterns',
             'image_loading_by_src' => 'apply_image_loading_by_src',
+            'image_optimize'       => 'apply_image_optimize',
 
             'url_redirects'        => 'apply_url_redirects',
             'business_info'        => 'apply_business_info',
@@ -1534,6 +1563,31 @@ class KAF_SEO_Repair_Apply {
             $map = is_array($existing) ? $existing : array();
             $map[$src] = $alt;
             update_post_meta($post_id, '_kaf_image_alt_map', $map);
+            $applied++;
+        }
+        return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
+    }
+
+    private function apply_image_optimize($rows) {
+        $applied = 0; $skipped = 0; $errors = array();
+        $processed = 0;
+        foreach ($rows as $row) {
+            $post_id = $this->resolve_post_id($row);
+            $src = esc_url_raw($row['src'] ?? '');
+            $max_w = isset($row['max_width']) ? (int) $row['max_width'] : 0;
+            $max_h = isset($row['max_height']) ? (int) $row['max_height'] : 0;
+            if (empty($src) || $max_w <= 0 || $max_h <= 0) { $skipped++; continue; }
+            // wp-plugin.md#R16
+            if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
+            if (!get_post($post_id)) { $skipped++; continue; }
+            if ($processed >= self::OPTIMIZE_CAP) { $skipped++; continue; }
+            $processed++;
+            $built = KAF_Media::build_optimized($src, $max_w, $max_h);
+            if (!is_array($built) || empty($built['url'])) { $skipped++; continue; }
+            $existing = get_post_meta($post_id, '_kaf_image_optimized_map', true);
+            $map = is_array($existing) ? $existing : array();
+            $map[$src] = $built;
+            update_post_meta($post_id, '_kaf_image_optimized_map', $map);
             $applied++;
         }
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
