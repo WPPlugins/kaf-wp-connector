@@ -1399,83 +1399,34 @@ class KAF_Admin
             </div>
         </div>
         <style>
-            .kaf-xsell {
-                position: relative;
-                margin: 16px 20px 18px 0;
-                border-radius: 14px;
-
-                color: background:linear-gradient(120deg,
-                    .kaf-xsell:before {
-                        content:""; position:absolute; inset:0; pointer-events:none;
-                        background:radial-gradient(circle at 90% -30%, rgba(255, 255, 255, .20), transparent 42%)
-                    }
-
-                    .kaf-xsell-inner {
-                        position:relative; display:flex; align-items:center; gap:18px; padding:18px 24px
-                    }
-
-                    .kaf-xsell-logo {
-                        flex:0 0 auto; width:88px; height:88px; display:flex; align-items:center; justify-content:center
-                    }
-
-                    .kaf-xsell-logo img {
-                        width:88px; height:88px; display:block; border-radius:50%; filter:drop-shadow(0 3px 10px rgba(0, 0, 0, .32))
-                    }
-
-                    .kaf-xsell-main {
-                        flex:1 1 auto; min-width:0
-                    }
-
-                    .kaf-xsell-eyebrow {
-                        font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color: .kaf-xsell-title {
-                            font-size:19px; font-weight:800; line-height:1.25; margin:0 0 5px; color: .kaf-xsell-sub {
-                                font-size:13.5px; line-height:1.5; color: .kaf-xsell-actions {
-                                    display:flex; align-items:center; gap:15px; flex-wrap:wrap
-                                }
-
-                                .kaf-xsell-cta {
-                                    display:inline-flex; align-items:center; gap:8px; background: font-weight:700; font-size:14px; padding:10px 20px; border-radius:9px; text-decoration:none;
-                                    box-shadow:0 5px 14px rgba(0, 0, 0, .20); transition:transform .12s, box-shadow .12s
-                                }
-
-                                .kaf-xsell-cta:hover {
-                                    transform:translateY(-1px); box-shadow:0 8px 20px rgba(0, 0, 0, .28); color: .kaf-xsell-coupon {
-                                        font-size:12px; color: .kaf-xsell-code {
-                                            display:inline-block; font-weight:800; letter-spacing:.05em; color: background:rgba(255, 255, 255, .16); border:1px dashed rgba(255, 255, 255, .55); border-radius:6px; padding:3px 10px; margin-right:6px
-                                        }
-
-                                        .kaf-xsell-badge {
-                                            flex:0 0 auto; width:88px; height:88px; border-radius:50%;
-
-                                            background:radial-gradient(circle at 35% 30%,
-                                                align-items:center; justify-content:center; transform:rotate(9deg); box-shadow:0 6px 16px rgba(0, 0, 0, .30); border:3px solid .kaf-xsell-badge-num {
-                                                    font-size:25px; font-weight:900; line-height:1
-                                                }
-
-                                                .kaf-xsell-badge-txt {
-                                                    font-size:10px; font-weight:800; letter-spacing:.10em; margin-top:1px
-                                                }
-
-                                                .kaf-xsell-x {
-                                                    position:absolute; top:11px; right:13px; z-index:2; width:27px; height:27px; border:0; border-radius:50%;
-
-                                                    background:rgba(255, 255, 255, .16); color: .kaf-xsell-x:hover {
-                                                        background:rgba(255, 255, 255, .32)
-                                                    }
-
-                                                    @media (max-width:782px) {
-                                                        .kaf-xsell-badge {
-                                                            display:none
-                                                        }
-
-                                                        .kaf-xsell-inner {
-                                                            flex-wrap:wrap; gap:14px
-                                                        }
-
-                                                        .kaf-xsell-sub {
-                                                            max-width:none
-                                                        }
-                                                    }
+        .kaf-xsell{position:relative;margin:16px 20px 18px 0;border-radius:14px;color:#fff;overflow:hidden;
+            background:linear-gradient(120deg,#3730a3 0%,#6d28d9 52%,#7c3aed 100%);box-shadow:0 10px 28px rgba(79,70,229,.28)}
+        .kaf-xsell:before{content:"";position:absolute;inset:0;pointer-events:none;
+            background:radial-gradient(circle at 90% -30%,rgba(255,255,255,.20),transparent 42%)}
+        .kaf-xsell-inner{position:relative;display:flex;align-items:center;gap:18px;padding:18px 24px}
+        .kaf-xsell-logo{flex:0 0 auto;width:88px;height:88px;display:flex;align-items:center;justify-content:center}
+        .kaf-xsell-logo img{width:88px;height:88px;display:block;border-radius:50%;filter:drop-shadow(0 3px 10px rgba(0,0,0,.32))}
+        .kaf-xsell-main{flex:1 1 auto;min-width:0}
+        .kaf-xsell-eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#c7d2fe;margin-bottom:5px}
+        .kaf-xsell-title{font-size:19px;font-weight:800;line-height:1.25;margin:0 0 5px;color:#fff}
+        .kaf-xsell-sub{font-size:13.5px;line-height:1.5;color:#e5e7fb;margin:0 0 13px;max-width:680px}
+        .kaf-xsell-actions{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+        .kaf-xsell-cta{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#4338ca!important;
+            font-weight:700;font-size:14px;padding:10px 20px;border-radius:9px;text-decoration:none;
+            box-shadow:0 5px 14px rgba(0,0,0,.20);transition:transform .12s,box-shadow .12s}
+        .kaf-xsell-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.28);color:#3730a3!important}
+        .kaf-xsell-coupon{font-size:12px;color:#e5e7fb}
+        .kaf-xsell-code{display:inline-block;font-weight:800;letter-spacing:.05em;color:#fff;
+            background:rgba(255,255,255,.16);border:1px dashed rgba(255,255,255,.55);border-radius:6px;padding:3px 10px;margin-right:6px}
+        .kaf-xsell-badge{flex:0 0 auto;width:88px;height:88px;border-radius:50%;
+            background:radial-gradient(circle at 35% 30%,#fde047,#f59e0b);color:#7c2d12;display:flex;flex-direction:column;
+            align-items:center;justify-content:center;transform:rotate(9deg);box-shadow:0 6px 16px rgba(0,0,0,.30);border:3px solid #fff}
+        .kaf-xsell-badge-num{font-size:25px;font-weight:900;line-height:1}
+        .kaf-xsell-badge-txt{font-size:10px;font-weight:800;letter-spacing:.10em;margin-top:1px}
+        .kaf-xsell-x{position:absolute;top:11px;right:13px;z-index:2;width:27px;height:27px;border:0;border-radius:50%;
+            background:rgba(255,255,255,.16);color:#fff;font-size:19px;line-height:1;cursor:pointer;transition:background .12s}
+        .kaf-xsell-x:hover{background:rgba(255,255,255,.32)}
+        @media (max-width:782px){.kaf-xsell-badge{display:none}.kaf-xsell-inner{flex-wrap:wrap;gap:14px}.kaf-xsell-sub{max-width:none}}
         </style>
         <script>
             (function () {

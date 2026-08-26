@@ -3,7 +3,7 @@
 Plugin Name: KAF AI – SEO Automation
 Plugin URI: https://kaf.simur.org/wordpress-connector
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.41
+Version: 1.4.42
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -14,43 +14,69 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-require_once plugin_dir_path(__FILE__) . 'includes/edge_challenge.php';
-require_once plugin_dir_path(__FILE__) . 'includes/api.php';
-require_once plugin_dir_path(__FILE__) . 'includes/content.php';
-require_once plugin_dir_path(__FILE__) . 'includes/builder_body.php';
-require_once plugin_dir_path(__FILE__) . 'includes/media.php';
-require_once plugin_dir_path(__FILE__) . 'includes/admin.php';
-require_once plugin_dir_path(__FILE__) . 'includes/sitemap.php';
-require_once plugin_dir_path(__FILE__) . 'includes/robots.php';
-require_once plugin_dir_path(__FILE__) . 'includes/crawler_bypass.php';
-require_once plugin_dir_path(__FILE__) . 'includes/css_guard.php';
-require_once plugin_dir_path(__FILE__) . 'includes/seo_repair_apply.php';
-require_once plugin_dir_path(__FILE__) . 'includes/parse_time_filters.php';
-require_once plugin_dir_path(__FILE__) . 'includes/indexation_control.php';
-require_once plugin_dir_path(__FILE__) . 'includes/link_rel_policy.php';
-require_once plugin_dir_path(__FILE__) . 'includes/hreflang_extensions.php';
-require_once plugin_dir_path(__FILE__) . 'includes/image_attrs.php';
-require_once plugin_dir_path(__FILE__) . 'includes/redirect_rules.php';
-require_once plugin_dir_path(__FILE__) . 'includes/requirements.php';
-require_once plugin_dir_path(__FILE__) . 'includes/health.php';
-require_once plugin_dir_path(__FILE__) . 'includes/history.php';
-require_once plugin_dir_path(__FILE__) . 'includes/policies.php';
-require_once plugin_dir_path(__FILE__) . 'includes/kaf_ai_content_list.php';
-require_once plugin_dir_path(__FILE__) . 'includes/rollback.php';
-require_once plugin_dir_path(__FILE__) . 'includes/site_mutation_log.php';
-require_once plugin_dir_path(__FILE__) . 'includes/redirect_list.php';
-require_once plugin_dir_path(__FILE__) . 'includes/internal_links_list.php';
-require_once plugin_dir_path(__FILE__) . 'includes/ai_bot_tracker.php';
+$kaf_include_files = array(
+    'includes/edge_challenge.php',
+    'includes/api.php',
+    'includes/content.php',
+    'includes/builder_body.php',
+    'includes/media.php',
+    'includes/admin.php',
+    'includes/sitemap.php',
+    'includes/robots.php',
+    'includes/crawler_bypass.php',
+    'includes/css_guard.php',
+    'includes/seo_repair_apply.php',
+    'includes/parse_time_filters.php',
+    'includes/indexation_control.php',
+    'includes/link_rel_policy.php',
+    'includes/hreflang_extensions.php',
+    'includes/image_attrs.php',
+    'includes/redirect_rules.php',
+    'includes/requirements.php',
+    'includes/health.php',
+    'includes/history.php',
+    'includes/policies.php',
+    'includes/kaf_ai_content_list.php',
+    'includes/rollback.php',
+    'includes/site_mutation_log.php',
+    'includes/redirect_list.php',
+    'includes/internal_links_list.php',
+    'includes/ai_bot_tracker.php',
+    'includes/website-management/_stub.php',
+    'includes/website-management/sso.php',
+    'includes/website-management/users.php',
+    'includes/website-management/plugins.php',
+    'includes/website-management/themes.php',
+    'includes/website-management/core.php',
+    'includes/website-management/snippets.php',
+    'includes/website-management/content.php',
+    'includes/website-management/backup.php',
+    'includes/content/post_operations.php',
+    'includes/content/category_operations.php',
+    'includes/content/meta_operations.php',
+    'includes/content/headings.php',
+);
 
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/_stub.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/sso.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/users.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/plugins.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/themes.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/core.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/snippets.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/content.php';
-require_once plugin_dir_path(__FILE__) . 'includes/website-management/backup.php';
+$kaf_missing_includes = array();
+foreach ($kaf_include_files as $kaf_include_file) {
+    $kaf_include_path = plugin_dir_path(__FILE__) . $kaf_include_file;
+    if (file_exists($kaf_include_path)) {
+        require_once $kaf_include_path;
+    } else {
+        $kaf_missing_includes[] = $kaf_include_file;
+    }
+}
+
+if (!empty($kaf_missing_includes)) {
+    add_action('admin_notices', function () use ($kaf_missing_includes) {
+        if (!current_user_can('activate_plugins')) {
+            return;
+        }
+        echo '<div class="notice notice-error"><p><strong>KAF AI</strong> — eklenti dosyalarinin bir kismi kurulum sirasinda yazilamadigi icin eklenti calismiyor. Eklentiyi silip yeniden kurun. Eksik dosyalar: '
+            . esc_html(implode(', ', $kaf_missing_includes)) . '</p></div>';
+    });
+    return;
+}
 
 class KAF_Connector {
 

@@ -123,11 +123,6 @@ class KAF_Content {
 
         add_filter('pre_get_document_title', array($this, 'aioseo_title_delivery'), 100000);
 
-        require_once plugin_dir_path(__FILE__) . 'content/post_operations.php';
-        require_once plugin_dir_path(__FILE__) . 'content/category_operations.php';
-        require_once plugin_dir_path(__FILE__) . 'content/meta_operations.php';
-        require_once plugin_dir_path(__FILE__) . 'content/headings.php';
-
         $this->post_operations = new KAF_Post_Operations($this->main);
         $this->category_operations = new KAF_Category_Operations($this->main);
         $this->meta_operations = new KAF_Meta_Operations($this->main);
