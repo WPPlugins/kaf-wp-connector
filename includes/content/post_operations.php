@@ -298,6 +298,37 @@ class KAF_Post_Operations {
 		return '_kaf_ai_backup_' . $taban . '99';
 	}
 
+	// wp-plugin.md#R32
+	public function get_content_status($request) {
+	    $post_id = (int) $request->get_param('post_id');
+	    if ($post_id <= 0) {
+	        return new WP_Error('invalid_post_id', 'Geçersiz yazı kimliği.', array('status' => 400));
+	    }
+
+	    $post = get_post($post_id);
+	    if (!$post || $post->post_type === 'revision') {
+	        return new WP_REST_Response(array(
+	            'success' => true,
+	            'post_id' => $post_id,
+	            'exists'  => false,
+	            'status'  => null,
+	        ), 200);
+	    }
+
+	    $gmt = get_post_time('Y-m-d\\TH:i:s', true, $post);
+
+	    return new WP_REST_Response(array(
+	        'success'   => true,
+	        'post_id'   => $post_id,
+	        'exists'    => true,
+	        'status'    => $post->post_status,
+	        'post_type' => $post->post_type,
+	        'slug'      => $post->post_name,
+	        'date_gmt'  => $gmt ? $gmt : null,
+	        'permalink' => get_permalink($post_id) ?: null,
+	    ), 200);
+	}
+
 	public function get_content($request) {
 	    error_log("KAF_Post_Operations: get_content çağrıldı.");
 	    $params = $request->get_params();

@@ -156,6 +156,18 @@ class KAF_API {
             )
         ));
 
+		register_rest_route('kaf/v1', '/content/status', array(
+		    'methods' => 'GET',
+		    'callback' => array($this->main->content, 'get_content_status'),
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array(
+		        'post_id' => array(
+		            'required' => true,
+		            'type' => 'integer'
+		        )
+		    )
+		));
+
 		register_rest_route('kaf/v1', '/content/get', array(
 		    'methods' => 'GET',
 		    'callback' => array($this->main->content, 'get_content'),

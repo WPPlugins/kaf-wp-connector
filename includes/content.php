@@ -655,4 +655,8 @@ class KAF_Content {
 	public function get_content($request) {
 	    return $this->post_operations->get_content($request);
 	}
+
+	public function get_content_status($request) {
+	    return $this->post_operations->get_content_status($request);
+	}
 }
