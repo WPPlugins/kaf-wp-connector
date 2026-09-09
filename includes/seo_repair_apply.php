@@ -755,6 +755,7 @@ class KAF_SEO_Repair_Apply {
         if (!is_array($map)) $map = array();
         $map[$path] = $value;
         update_option($option_key, $map, false);
+        KAF_Cache::record_url($url);
         return 'stored_url';
     }
 
@@ -792,6 +793,7 @@ class KAF_SEO_Repair_Apply {
             $n++;
         }
         update_option('_kaf_url_titles', $map, false);
+        if ($n > 0) KAF_Cache::record_all();
         unset($hist[$batch_id]);
         update_option('_kaf_url_titles_hist', $hist, false);
         return $n;
@@ -816,6 +818,7 @@ class KAF_SEO_Repair_Apply {
             $n++;
         }
         update_option('_kaf_url_titles', $map, false);
+        if ($n > 0) KAF_Cache::record_all();
         if (empty($kept)) unset($hist[$batch_id]);
         else $hist[$batch_id]['items'] = $kept;
         update_option('_kaf_url_titles_hist', $hist, false);
@@ -842,6 +845,7 @@ class KAF_SEO_Repair_Apply {
                 $this->record_url_title_history($path, array_key_exists($path, $map) ? $map[$path] : null);
                 $map[$path] = $value;
                 update_option('_kaf_url_titles', $map, false);
+                KAF_Cache::record_url((string) $row['url']);
                 return 'stored_url';
             }
             return 'skipped';
