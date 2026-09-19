@@ -34,6 +34,9 @@ class KAF_Health {
         $repair_state_raw = get_option('kaf_repair_state', '');
         $repair_state = !empty($repair_state_raw) ? (json_decode($repair_state_raw, true) ?: null) : null;
 
+        $last_purge_raw = class_exists('KAF_Cache') ? get_option(KAF_Cache::LAST_PURGE_OPTION, '') : '';
+        $last_purge = !empty($last_purge_raw) ? (json_decode($last_purge_raw, true) ?: null) : null;
+
         return new WP_REST_Response(array(
             'success' => true,
             'plugin_version' => $plugin_data['Version'] ?? 'unknown',
@@ -60,6 +63,8 @@ class KAF_Health {
                 'redirect_rules_active' => $redirect !== null,
             ),
             'last_batch' => $last_batch,
+            'last_purge' => $last_purge,
+            'cache_engines' => class_exists('KAF_Cache') ? KAF_Cache::detected_engines() : array(),
             'seo_framework' => KAF_Content::seo_framework_info(),
             'requirements' => class_exists('KAF_Requirements') ? KAF_Requirements::check() : array(),
             'requirements_missing' => class_exists('KAF_Requirements') ? KAF_Requirements::missing_required() : array(),

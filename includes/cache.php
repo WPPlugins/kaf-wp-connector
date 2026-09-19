@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 class KAF_Cache {
 
     const BULK_THRESHOLD = 50;
+    const LAST_PURGE_OPTION = 'kaf_last_purge';
 
     private static $armed = false;
     private static $flush_all = false;
@@ -129,6 +130,7 @@ class KAF_Cache {
 
         if ($all) {
             self::purge_all();
+            self::record_flush('all', 0, 0);
             return;
         }
         foreach ($posts as $post_id) {
@@ -137,6 +139,29 @@ class KAF_Cache {
         foreach ($urls as $url) {
             self::purge_url($url);
         }
+        self::record_flush(($posts || $urls) ? 'targeted' : 'none', count($posts), count($urls));
+    }
+
+    private static function record_flush($scope, $posts, $urls) {
+        update_option(self::LAST_PURGE_OPTION, wp_json_encode(array(
+            'at'      => gmdate('c'),
+            'scope'   => $scope,
+            'posts'   => (int) $posts,
+            'urls'    => (int) $urls,
+            'engines' => self::detected_engines(),
+        )), false);
+    }
+
+    public static function detected_engines() {
+        $found = array();
+        if (defined('LSCWP_V') || defined('LSCWP_CONTENT_DIR')) $found[] = 'litespeed';
+        if (function_exists('rocket_clean_post')) $found[] = 'wp-rocket';
+        if (function_exists('w3tc_flush_post')) $found[] = 'w3-total-cache';
+        if (function_exists('wp_cache_post_change')) $found[] = 'wp-super-cache';
+        if (is_callable(array('WPO_Page_Cache', 'delete_single_post_cache'))) $found[] = 'wp-optimize';
+        if (function_exists('sg_cachepress_purge_cache')) $found[] = 'sg-optimizer';
+        if (is_callable(array('autoptimizeCache', 'clearall'))) $found[] = 'autoptimize';
+        return $found;
     }
 
     public static function purge_post($post_id) {
