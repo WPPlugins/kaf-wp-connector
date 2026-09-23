@@ -3,7 +3,7 @@
 Plugin Name: KAF AI – SEO Automation
 Plugin URI: https://kaf.simur.org/wordpress-connector
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.45
+Version: 1.4.46
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
@@ -44,6 +44,7 @@ $kaf_include_files = array(
     'includes/internal_links_list.php',
     'includes/ai_bot_tracker.php',
     'includes/linkedin_feed.php',
+    'includes/instagram_feed.php',
     'includes/website-management/_stub.php',
     'includes/website-management/sso.php',
     'includes/website-management/users.php',
