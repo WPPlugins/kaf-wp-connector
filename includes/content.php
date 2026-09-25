@@ -408,6 +408,25 @@ class KAF_Content {
         return self::normalize_kaf_path($value) === self::current_request_path();
     }
 
+    public static function canonical_site_form($value) {
+        // wp-plugin.md#R34
+        if (!is_string($value) || $value === '') return $value;
+        $parts = wp_parse_url($value);
+        if (!is_array($parts) || empty($parts['path'])) return $value;
+        $path = $parts['path'];
+        if ($path === '/' || preg_match('#\.[a-z0-9]{2,5}$#i', $path)) return $value;
+        $wanted = user_trailingslashit($path);
+        if (!is_string($wanted) || $wanted === '' || $wanted === $path) return $value;
+        $out = '';
+        if (!empty($parts['scheme'])) $out .= $parts['scheme'] . '://';
+        if (!empty($parts['host'])) $out .= $parts['host'];
+        if (!empty($parts['port'])) $out .= ':' . $parts['port'];
+        $out .= $wanted;
+        if (isset($parts['query']) && $parts['query'] !== '') $out .= '?' . $parts['query'];
+        if (isset($parts['fragment']) && $parts['fragment'] !== '') $out .= '#' . $parts['fragment'];
+        return $out;
+    }
+
     public static function post_meta_belongs_here($post_id) {
         $post_id = intval($post_id);
         $source = get_post_meta($post_id, '_kaf_source_path', true);

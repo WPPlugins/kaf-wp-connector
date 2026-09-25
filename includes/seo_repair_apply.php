@@ -950,7 +950,8 @@ class KAF_SEO_Repair_Apply {
 
     private function apply_canonicals($rows) {
         return $this->each($rows, function ($row) {
-            $value   = esc_url_raw($row['value'] ?? '');
+            // wp-plugin.md#R34
+            $value   = KAF_Content::canonical_site_form(esc_url_raw($row['value'] ?? ''));
             if ($value === '') return 'skipped';
             $post_id = $this->resolve_post_id($row);
             if ($post_id && get_post($post_id)) {
@@ -1809,7 +1810,11 @@ class KAF_SEO_Repair_Apply {
                 : KAF_Content::get_url_map_value($keys[1]);
             if ($value === '' || $value === false || $value === null) continue;
             // wp-plugin.md#R15
-            if ($category === 'canonicals' && !KAF_Content::canonical_belongs_here($value)) continue;
+            if ($category === 'canonicals') {
+                if (!KAF_Content::canonical_belongs_here($value)) continue;
+                // wp-plugin.md#R34
+                $value = KAF_Content::canonical_site_form($value);
+            }
             foreach (KAF_Content::seo_framework_filters($category) as $filter) {
                 add_filter($filter, function () use ($value) { return $value; }, 99);
             }
@@ -1848,7 +1853,7 @@ class KAF_SEO_Repair_Apply {
             }
             $u_canonical = KAF_Content::get_url_map_value('_kaf_url_canonicals');
             if ($u_canonical !== '' && KAF_Content::canonical_belongs_here($u_canonical)) {
-                echo '<link rel="canonical" href="' . esc_url($u_canonical) . '" />' . "\n";
+                echo '<link rel="canonical" href="' . esc_url(KAF_Content::canonical_site_form($u_canonical)) . '" />' . "\n";
             }
             $u_schema = KAF_Content::get_url_map_value('_kaf_url_schemas');
             if ($u_schema !== '' && json_decode($u_schema) !== null) {
@@ -1874,7 +1879,7 @@ class KAF_SEO_Repair_Apply {
 
         $canonical = $this->meta_or_url_map($post_id, '_kaf_canonical', '_kaf_url_canonicals');
         if (!$seo_framework && !empty($canonical) && KAF_Content::canonical_belongs_here($canonical)) {
-            echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
+            echo '<link rel="canonical" href="' . esc_url(KAF_Content::canonical_site_form($canonical)) . '" />' . "\n";
         }
 
         $schema = $this->meta_or_url_map($post_id, '_kaf_schema_jsonld', '_kaf_url_schemas');
