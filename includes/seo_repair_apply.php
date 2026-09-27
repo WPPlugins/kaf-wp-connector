@@ -1601,6 +1601,13 @@ class KAF_SEO_Repair_Apply {
         return array('applied' => $applied, 'skipped' => $skipped, 'errors' => $errors);
     }
 
+    private static function image_src_in_content($content, $src) {
+        if (!is_string($content) || $content === '' || $src === '') { return false; }
+        if (strpos($content, $src) !== false) { return true; }
+        $base = preg_replace('/-\d+x\d+(\.[a-zA-Z0-9]+)$/', '$1', $src);
+        return $base !== $src && strpos($content, $base) !== false;
+    }
+
     private function apply_image_optimize($rows) {
         $applied = 0; $skipped = 0; $errors = array();
         $processed = 0;
@@ -1613,6 +1620,15 @@ class KAF_SEO_Repair_Apply {
             // wp-plugin.md#R16
             if (!$post_id) { $errors[] = self::unresolved_row($row); continue; }
             if (!get_post($post_id)) { $skipped++; continue; }
+            // wp-plugin.md#R35
+            if (!self::image_src_in_content(get_post_field('post_content', $post_id), $src)) {
+                $errors[] = array(
+                    'id'  => (int) $post_id,
+                    'url' => isset($row['url']) ? (string) $row['url'] : '',
+                    'msg' => 'not_in_content',
+                );
+                continue;
+            }
             if ($processed >= self::OPTIMIZE_CAP) { $skipped++; continue; }
             $processed++;
             $built = KAF_Media::build_optimized($src, $max_w, $max_h);
