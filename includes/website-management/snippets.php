@@ -120,6 +120,7 @@ class KAF_Manage_Snippets {
         if ($idx === null) return new WP_REST_Response(array('error' => 'snippet_not_found'), 404);
         array_splice($list, $idx, 1);
         $this->save_all($list);
+        $this->remove_snippet_files($id);
         return new WP_REST_Response(array('deleted' => $id), 200);
     }
 
@@ -133,12 +134,19 @@ class KAF_Manage_Snippets {
             if ($scope === 'admin' && !$is_admin) continue;
             if ($scope === 'frontend' && $is_admin) continue;
 
+            $file = $this->snippet_file($s);
+            if ($file === '') {
+                if (($s['error'] ?? '') !== self::FILE_ERROR) {
+                    $list[$i]['error'] = self::FILE_ERROR;
+                    $changed = true;
+                }
+                continue;
+            }
+
             set_transient(self::TRANSIENT_LAST, $s['id'], 60);
 
             try {
-                // phpcs:ignore Squiz.PHP.Eval — snippets feature requires eval by design
-
-                @eval($s['code']);
+                include $file;
 
                 if (!empty($s['error'])) {
                     $list[$i]['error'] = null;
@@ -148,14 +156,45 @@ class KAF_Manage_Snippets {
                 $list[$i]['error'] = $e->getMessage();
                 $list[$i]['active'] = false;
                 $changed = true;
-                if (function_exists('error_log')) {
-                    error_log('[KAF Snippet #' . $s['id'] . ' "' . $s['name'] . '"] error: ' . $e->getMessage());
-                }
             }
 
             delete_transient(self::TRANSIENT_LAST);
         }
         if ($changed) $this->save_all($list);
+    }
+
+    const FILE_ERROR = 'Snippet dosyası yazılamadı (wp-content yazılabilir değil).';
+
+    private static function snippet_dir() {
+        return trailingslashit(WP_CONTENT_DIR) . 'kaf-snippets';
+    }
+
+    private function snippet_file($s) {
+        $code = (string) ($s['code'] ?? '');
+        $id = (int) ($s['id'] ?? 0);
+        if ($id <= 0 || trim($code) === '') return '';
+        $dir = self::snippet_dir();
+        $file = $dir . '/snippet-' . $id . '-' . md5($code) . '.php';
+        if (file_exists($file)) return $file;
+        if (!wp_mkdir_p($dir)) return '';
+        if (!file_exists($dir . '/index.php')) {
+            @file_put_contents($dir . '/index.php', "<?php\n"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        }
+        if (!file_exists($dir . '/.htaccess')) {
+            @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        }
+        $this->remove_snippet_files($id);
+        $body = "<?php\nif (!defined('ABSPATH')) {\n    exit;\n}\n" . $code . "\n";
+        $ok = @file_put_contents($file, $body, LOCK_EX); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        return $ok === false ? '' : $file;
+    }
+
+    private function remove_snippet_files($id) {
+        $files = glob(self::snippet_dir() . '/snippet-' . (int) $id . '-*.php');
+        if (!is_array($files)) return;
+        foreach ($files as $f) {
+            wp_delete_file($f);
+        }
     }
 
     public function detect_fatal_during_snippet() {
@@ -194,7 +233,7 @@ class KAF_Manage_Snippets {
         $output = array();
         $exit = 0;
         @exec('php -l ' . escapeshellarg($tmp) . ' 2>&1', $output, $exit);
-        @unlink($tmp);
+        wp_delete_file($tmp);
         if ($exit === 0) return true;
         return implode("\n", $output);
     }

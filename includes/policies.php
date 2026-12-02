@@ -95,17 +95,17 @@ class KAF_Policies {
        ============================================================ */
     private function section_post_meta() {
         global $wpdb;
-        $rows = $wpdb->get_results(
+        $rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT meta_key, COUNT(DISTINCT post_id) AS posts
              FROM {$wpdb->postmeta}
              WHERE meta_key LIKE '\_kaf\_%'
              GROUP BY meta_key
              ORDER BY posts DESC"
         );
-        $total_meta = (int) $wpdb->get_var(
+        $total_meta = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key LIKE '\_kaf\_%'"
         );
-        $unique_posts = (int) $wpdb->get_var(
+        $unique_posts = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key LIKE '\_kaf\_%'"
         );
         $labels = array(
@@ -118,7 +118,11 @@ class KAF_Policies {
             '_kaf_headings_override'   => 'Başlıklar (H1-H6)',
             '_kaf_schema_jsonld'       => 'JSON-LD Şema',
             '_kaf_image_alt_map'       => 'Görsel ALT (eşleme)',
+            '_kaf_link_text_map'       => 'Link Metni (eşleme)',
+            '_kaf_phrase_map'          => 'Cümle Düzeltmesi (eşleme)',
+            '_kaf_content_blocks'      => 'İçerik Bloğu',
             '_kaf_image_loading_map'   => 'Lazy Loading (eşleme)',
+            '_kaf_image_priority'      => 'Ana Görsel Önceliği',
             '_kaf_image_alt_patterns'  => 'Görsel ALT (desen)',
             '_kaf_image_optimized_map' => 'Görsel Optimizasyonu (eşleme)',
         );
@@ -167,7 +171,7 @@ class KAF_Policies {
         <section id="robots" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-shield-alt"></span> Robots.txt</h2>
-                <?php echo self::bool_pill(!empty($content), 'KAF yönetiyor', 'WP varsayılanı'); ?>
+                <?php echo wp_kses_post(self::bool_pill(!empty($content), 'KAF yönetiyor', 'WP varsayılanı')); ?>
             </div>
             <?php if (!empty($content)): ?>
                 <div class="kaf-card">
@@ -175,7 +179,7 @@ class KAF_Policies {
                         <pre class="kaf-pre"><?php echo esc_html($content); ?></pre>
                         <div class="kaf-policy-foot">
                             <strong><?php echo (int) substr_count($content, "\n"); ?></strong> satır ·
-                            <strong><?php echo strlen($content); ?></strong> bayt
+                            <strong><?php echo (int) strlen($content); ?></strong> bayt
                         </div>
                     </div>
                 </div>
@@ -313,7 +317,7 @@ class KAF_Policies {
         <section id="link-rel" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-admin-links"></span> Link Politikası</h2>
-                <?php echo self::bool_pill($cfg !== null); ?>
+                <?php echo wp_kses_post(self::bool_pill($cfg !== null)); ?>
             </div>
             <?php if (empty($cfg)): ?>
                 <div class="kaf-card"><div class="kaf-card-body"><p class="kaf-empty">Link politikası tanımlanmamış.</p></div></div>
@@ -421,7 +425,7 @@ class KAF_Policies {
         <section id="parse-time" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-controls-forward"></span> Sayfa Hızı Filtreleri</h2>
-                <?php echo self::bool_pill($cfg !== null); ?>
+                <?php echo wp_kses_post(self::bool_pill($cfg !== null)); ?>
             </div>
             <?php if (empty($cfg)): ?>
                 <div class="kaf-card"><div class="kaf-card-body"><p class="kaf-empty">Sayfa hızı düzenlemesi tanımlanmamış.</p></div></div>
@@ -523,7 +527,7 @@ class KAF_Policies {
         <section id="removals" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-trash"></span> Eleman Kaldırma</h2>
-                <span class="kaf-impact-meta"><?php echo $url_count; ?> URL · <?php echo $total_elements; ?> eleman</span>
+                <span class="kaf-impact-meta"><?php echo (int) $url_count; ?> URL · <?php echo (int) $total_elements; ?> eleman</span>
             </div>
             <?php if (empty($cfg)): ?>
                 <div class="kaf-card"><div class="kaf-card-body"><p class="kaf-empty">Eleman kaldırma kuralı yok.</p></div></div>
@@ -565,7 +569,7 @@ class KAF_Policies {
         <section id="security" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-lock"></span> Güvenlik Başlıkları</h2>
-                <?php echo self::bool_pill($cfg !== null); ?>
+                <?php echo wp_kses_post(self::bool_pill($cfg !== null)); ?>
             </div>
             <?php if (empty($cfg)): ?>
                 <div class="kaf-card"><div class="kaf-card-body"><p class="kaf-empty">Güvenlik başlıkları yönetilmiyor.</p></div></div>
@@ -577,7 +581,7 @@ class KAF_Policies {
                         ?>
                             <div class="kaf-kv">
                                 <span class="kaf-kv-label">HSTS max-age</span>
-                                <span><strong><?php echo (int) $cfg['hsts_max_age']; ?></strong> sn <em class="kaf-inline-soft">(~<?php echo $days; ?> gün)</em></span>
+                                <span><strong><?php echo (int) $cfg['hsts_max_age']; ?></strong> sn <em class="kaf-inline-soft">(~<?php echo esc_html($days); ?> gün)</em></span>
                             </div>
                         <?php endif; ?>
                         <div class="kaf-kv">
@@ -592,6 +596,18 @@ class KAF_Policies {
                             <div class="kaf-kv">
                                 <span class="kaf-kv-label">X-Frame-Options</span>
                                 <code class="kaf-code"><?php echo esc_html($cfg['xframe_options']); ?></code>
+                            </div>
+                        <?php endif; ?>
+                        <?php if (!empty($cfg['content_type_options'])): ?>
+                            <div class="kaf-kv">
+                                <span class="kaf-kv-label">X-Content-Type-Options</span>
+                                <code class="kaf-code">nosniff</code>
+                            </div>
+                        <?php endif; ?>
+                        <?php $kaf_fa = KAF_Server_Config::frame_ancestors($cfg); if ($kaf_fa !== ''): ?>
+                            <div class="kaf-kv">
+                                <span class="kaf-kv-label">Content-Security-Policy</span>
+                                <code class="kaf-code"><?php echo esc_html('frame-ancestors ' . $kaf_fa); ?></code>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -612,7 +628,7 @@ class KAF_Policies {
         <section id="custom-css" class="kaf-policy-section">
             <div class="kaf-policy-section-head">
                 <h2><span class="dashicons dashicons-art"></span> Özel CSS Enjeksiyonu</h2>
-                <span class="kaf-impact-meta"><?php echo $size; ?> bayt</span>
+                <span class="kaf-impact-meta"><?php echo (int) $size; ?> bayt</span>
             </div>
             <?php if (empty($css)): ?>
                 <div class="kaf-card"><div class="kaf-card-body"><p class="kaf-empty">Özel CSS eklenmemiş.</p></div></div>
@@ -623,7 +639,7 @@ class KAF_Policies {
                             <div class="kaf-mini-stat"><strong><?php echo (int) $blocks; ?></strong><span>KAF bloğu</span></div>
                             <div class="kaf-mini-stat"><strong><?php echo (int) $media_count; ?></strong><span>medya kuralı</span></div>
                             <div class="kaf-mini-stat"><strong><?php echo (int) $rule_count; ?></strong><span>CSS kuralı</span></div>
-                            <div class="kaf-mini-stat"><strong><?php echo $size; ?></strong><span>bayt</span></div>
+                            <div class="kaf-mini-stat"><strong><?php echo (int) $size; ?></strong><span>bayt</span></div>
                         </div>
                         <details class="kaf-details">
                             <summary>CSS içeriğini göster</summary>

@@ -35,7 +35,7 @@ class KAF_Link_Rel_Policy {
         $ext = isset($policy['external']) && is_array($policy['external']) ? $policy['external'] : array();
         $int = isset($policy['internal']) && is_array($policy['internal']) ? $policy['internal'] : array();
         $whitelist = isset($ext['whitelist_domains']) && is_array($ext['whitelist_domains']) ? $ext['whitelist_domains'] : array();
-        $default_rel = isset($ext['default_rel']) ? $ext['default_rel'] : 'nofollow noopener';
+        $default_rel = isset($ext['default_rel']) ? $ext['default_rel'] : '';
         $strip_nofollow_internal = !empty($int['strip_nofollow']);
 
         $self = $this;
@@ -46,7 +46,7 @@ class KAF_Link_Rel_Policy {
 
             if (!preg_match('/href=([\'"])(.*?)\1/i', $attrs, $href_m)) return $m[0];
             $href = $href_m[2];
-            $host = parse_url($href, PHP_URL_HOST);
+            $host = wp_parse_url($href, PHP_URL_HOST);
             $is_external = !empty($host) && $host !== $site_host;
 
             foreach ($whitelist as $w) {
@@ -55,7 +55,7 @@ class KAF_Link_Rel_Policy {
             if ($is_external && !empty($default_rel)) {
                 return $self->merge_rel($m[0], $default_rel);
             }
-            if (!$is_external && $strip_nofollow_internal) {
+            if (!$is_external && $strip_nofollow_internal && strpos($href, '?') === false && strpos($href, '#') !== 0) {
                 return $self->strip_rel_token($m[0], 'nofollow');
             }
             return $m[0];

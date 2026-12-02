@@ -212,10 +212,10 @@ class KAF_Admin
         }
 
         global $wpdb;
-        $kaf_postmeta_posts = (int) $wpdb->get_var(
+        $kaf_postmeta_posts = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key LIKE '\_kaf\_%'"
         );
-        $published_posts = (int) $wpdb->get_var(
+        $published_posts = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('post','page')"
         );
 
@@ -582,7 +582,7 @@ class KAF_Admin
                                                     <?php echo (int) $r['count']; ?></span></span>
                                         <?php endforeach; ?>
                                         <?php if ($more > 0): ?>
-                                            <span class="kaf-chip-more">+<?php echo $more; ?> kural daha (<?php echo $moreFix; ?>
+                                            <span class="kaf-chip-more">+<?php echo esc_html($more); ?> kural daha (<?php echo esc_html($moreFix); ?>
                                                 düzeltme)</span>
                                         <?php endif; ?>
                                     </div>
@@ -627,7 +627,7 @@ class KAF_Admin
                                         </svg>
                                         <div class="kaf-gauge-center">
                                             <span class="kaf-gauge-num"
-                                                style="color: <?php echo esc_attr($grade_hex); ?>"><?php echo $score_val; ?></span>
+                                                style="color: <?php echo esc_attr($grade_hex); ?>"><?php echo esc_html($score_val); ?></span>
                                             <span class="kaf-gauge-max">/ 100</span>
                                         </div>
                                     </div>
@@ -668,12 +668,12 @@ class KAF_Admin
                                         foreach ($s['top_pages'] as $url => $row):
                                             $idx++; ?>
                                             <li>
-                                                <span class="kaf-top-rank"><?php echo $idx; ?></span>
+                                                <span class="kaf-top-rank"><?php echo esc_html($idx); ?></span>
                                                 <div class="kaf-top-page-info">
                                                     <div class="kaf-top-title">
                                                         <?php echo esc_html(!empty($row['title']) ? $row['title'] : '(başlıksız)'); ?></div>
                                                     <a class="kaf-top-url" href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener">
-                                                        <?php echo esc_html(parse_url($url, PHP_URL_PATH) ?: $url); ?>
+                                                        <?php echo esc_html(wp_parse_url($url, PHP_URL_PATH) ?: $url); ?>
                                                     </a>
                                                 </div>
                                                 <span class="kaf-top-count"
@@ -700,7 +700,7 @@ class KAF_Admin
                                         <?php foreach ($s['activity_7d'] as $day => $count):
                                             $h = $act_max > 0 ? max(6, ($count / $act_max) * 100) : 6;
                                             $is_zero = $count === 0;
-                                            $weekday = wp_date('D', strtotime($day));
+                                            $weekday = date_i18n('D', strtotime($day));
                                             ?>
                                             <div class="kaf-spark-col" title="<?php echo esc_attr($day . ' — ' . $count . ' düzeltme'); ?>">
                                                 <div class="kaf-spark-bar <?php echo $is_zero ? 'is-zero' : ''; ?>"
@@ -712,7 +712,7 @@ class KAF_Admin
                                     <div class="kaf-spark-foot">
                                         En aktif gün: <strong><?php
                                         $best_day = array_keys($s['activity_7d'], $act_max);
-                                        echo esc_html(wp_date('d M', strtotime($best_day[0])));
+                                        echo esc_html(date_i18n('d M', strtotime($best_day[0])));
                                         ?></strong> (<?php echo (int) $act_max; ?> düzeltme)
                                     </div>
                                 <?php else: ?>
@@ -734,7 +734,7 @@ class KAF_Admin
                             <div class="kaf-auto-section">
                                 <div class="kaf-auto-section-head">
                                     <span class="kaf-auto-section-title">SEO Hata Düzeltme</span>
-                                    <?php echo $this->status_pill($repair_on); ?>
+                                    <?php echo wp_kses_post($this->status_pill($repair_on)); ?>
                                 </div>
                                 <div class="kaf-mode-row <?php echo esc_attr($autonomy['class']); ?>">
                                     <div class="kaf-mode-label">Otonom Düzey</div>
@@ -758,7 +758,7 @@ class KAF_Admin
                             <div class="kaf-auto-section">
                                 <div class="kaf-auto-section-head">
                                     <span class="kaf-auto-section-title">Auto SEO Blog</span>
-                                    <?php echo $this->status_pill($asb_on); ?>
+                                    <?php echo wp_kses_post($this->status_pill($asb_on)); ?>
                                 </div>
                                 <div class="kaf-mode-row <?php echo esc_attr($asb_mode['class']); ?>">
                                     <div class="kaf-mode-label">Otonom Düzey</div>
@@ -903,7 +903,7 @@ class KAF_Admin
                                     <span class="kaf-kv-label">Düzeltme kapsamı</span>
                                     <span><strong><?php echo (int) $s['kaf_postmeta_posts']; ?></strong> /
                                         <?php echo (int) $s['published_posts']; ?> sayfa <em
-                                            class="kaf-inline-soft">(%<?php echo $pen; ?>)</em></span>
+                                            class="kaf-inline-soft">(%<?php echo esc_html($pen); ?>)</em></span>
                                 </div>
                             <?php endif; ?>
                             <?php if ($s['connected_days'] > 0): ?>
@@ -983,7 +983,7 @@ class KAF_Admin
                                     </span>
                                     <?php $err = (int) ($s['last_batch']['total_errors'] ?? 0); ?>
                                     <span class="kaf-stat <?php echo $err > 0 ? 'kaf-stat-danger' : 'kaf-stat-muted'; ?>">
-                                        <strong><?php echo $err; ?></strong> hata
+                                        <strong><?php echo esc_html($err); ?></strong> hata
                                     </span>
                                 </div>
                             <?php else: ?>
@@ -1083,7 +1083,7 @@ class KAF_Admin
                                     <span class="kaf-feature-label"><?php echo esc_html($f['label']); ?></span>
                                     <span class="kaf-feature-state"><?php echo $f['on'] ? 'aktif' : 'pasif'; ?></span>
                                 </div>
-                                <p class="kaf-feature-desc"><?php echo $f['desc']; ?></p>
+                                <p class="kaf-feature-desc"><?php echo wp_kses_post($f['desc']); ?></p>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -1107,7 +1107,7 @@ class KAF_Admin
                     <div class="kaf-card kaf-upsell" data-upsell-version="<?php echo esc_attr(self::UPSELL_VERSION); ?>">
                         <div class="kaf-upsell-bg" aria-hidden="true"></div>
                         <button type="button" class="kaf-upsell-close"
-                            aria-label="<?php echo esc_attr__('Bu kartı 60 gün gizle', 'kaf-connector'); ?>">
+                            aria-label="<?php echo esc_attr__('Bu kartı 60 gün gizle', 'kaf-wp-connector'); ?>">
                             <span class="dashicons dashicons-no-alt"></span>
                         </button>
                         <div class="kaf-upsell-content">
@@ -1241,15 +1241,7 @@ class KAF_Admin
             $body = array();
 
         if ($status === 200 && !empty($body['ok'])) {
-            update_option($this->main->option_name, $code);
-            update_option('kaf_connected_at', gmdate('c'));
-            delete_transient('kaf_account_meta');
-            delete_transient('kaf_dashboard_stats');
-            $this->append_connection_log('connected', 'Bağlantı kuruldu (KAF Panel doğruladı).');
-
-            if (function_exists('kaf_self_enable_auto_update')) {
-                kaf_self_enable_auto_update();
-            }
+            $this->store_connection_code($code, 'Bağlantı kuruldu (KAF Panel doğruladı).');
             wp_send_json_success(array('message' => 'Anahtar doğrulandı ve kaydedildi.'));
             return;
         }
@@ -1267,6 +1259,19 @@ class KAF_Admin
         );
         $msg = isset($messages[$reason]) ? $messages[$reason] : 'Anahtar doğrulanamadı.';
         wp_send_json_error($msg);
+    }
+
+    public function store_connection_code($code, $log_message)
+    {
+        update_option($this->main->option_name, $code);
+        update_option('kaf_connected_at', gmdate('c'));
+        delete_transient('kaf_account_meta');
+        delete_transient('kaf_dashboard_stats');
+        $this->append_connection_log('connected', $log_message);
+
+        if (function_exists('kaf_self_enable_auto_update')) {
+            kaf_self_enable_auto_update();
+        }
     }
 
     public function disconnect()

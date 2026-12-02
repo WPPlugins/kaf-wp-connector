@@ -66,31 +66,23 @@ class KAF_Post_Operations {
     }
 
 	public function update_content($request) {
-	    error_log("KAF_Post_Operations: update_content çağrıldı.");
 	    $params = $request->get_params();
 	    $post_id = 0;
 
 	    if (!empty($params['url'])) {
-	        error_log("KAF_Post_Operations: URL parametresi ile post ID aranıyor: " . $params['url']);
 	        $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
 	    }
 	    elseif (!empty($params['id'])) {
-	        error_log("KAF_Post_Operations: ID parametresi ile post ID alınıyor: " . $params['id']);
 	        $post_id = (int)$params['id'];
 	    }
 
 	    if ($post_id === 0) {
-	        $identifier = isset($params['url']) ? $params['url'] : (isset($params['id']) ? $params['id'] : 'yok');
-	        error_log("KAF_Post_Operations: Geçerli bir post ID bulunamadı. Gönderilen URL/ID: " . $identifier);
-
 	        return new WP_Error(
 	            'post_not_found',
 	            'Belirtilen URL veya ID ile eşleşen bir içerik bulunamadı.',
 	            array('status' => 404)
 	        );
 	    }
-
-	    error_log("KAF_Post_Operations: İçerik güncellenecek. Post ID: " . $post_id);
 
 	    // wp-plugin.md#R25.1
 	    $repair_builder = !empty($params['repair_builder_body']);
@@ -136,23 +128,19 @@ class KAF_Post_Operations {
 	    $post_data = array('ID' => $post_id);
 
 	    if (isset($params['title'])) {
-	        $post_data['post_title'] = $params['title'];
-	        error_log("KAF_Post_Operations: Post ID " . $post_id . " için yeni başlık ayarlandı.");
+	        $post_data['post_title'] = KAF_SEO_Repair_Apply::clean_text($params['title']);
 	    }
 	    if (isset($params['content'])) {
-	        $post_data['post_content'] = $params['content'];
-	        error_log("KAF_Post_Operations: Post ID " . $post_id . " için yeni içerik ayarlandı.");
+	        $post_data['post_content'] = KAF_Content::keep_related_block(KAF_SEO_Repair_Apply::kses_body($params['content'], $mevcut ? $mevcut->post_content : ''), $mevcut ? $mevcut->post_content : '');
 	    }
 	    if (isset($params['status'])) {
-	        $post_data['post_status'] = $params['status'];
-	        error_log("KAF_Post_Operations: Post ID " . $post_id . " için yeni durum ayarlandı: " . $params['status']);
+	        $post_data['post_status'] = sanitize_key($params['status']);
 	    }
 
 	    if (isset($params['slug']) && !empty($params['slug'])) {
 	        $clean_slug = sanitize_title($params['slug']);
 	        if (!empty($clean_slug)) {
 	            $post_data['post_name'] = $clean_slug;
-	            error_log("KAF_Post_Operations: Post ID " . $post_id . " için yeni slug ayarlandı: " . $clean_slug);
 	        }
 	    }
 
@@ -164,7 +152,7 @@ class KAF_Post_Operations {
 	        $backup_limit = 5;
 	        $meta_key_pattern = '_kaf_ai_backup_%';
 
-	        $existing_backups = $wpdb->get_col($wpdb->prepare(
+	        $existing_backups = $wpdb->get_col($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	            "SELECT meta_key FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s ORDER BY meta_key ASC",
 	            $post_id,
 	            $meta_key_pattern
@@ -173,14 +161,12 @@ class KAF_Post_Operations {
 	        if (count($existing_backups) >= $backup_limit) {
 	            $oldest_backup_key = $existing_backups[0];
 	            delete_post_meta($post_id, $oldest_backup_key);
-	            error_log("KAF_Post_Operations: Yedek limiti aşıldı. En eski yedek silindi: " . $oldest_backup_key);
 	        }
 
 	        $original_post = get_post($post_id);
 	        // wp-plugin.md#R26
 	        $backup_key = self::next_backup_key($post_id);
 	        update_post_meta($post_id, $backup_key, $original_post->post_content);
-	        error_log("KAF_Post_Operations: Orijinal içerik yedeklendi. Post ID: " . $post_id . " - Yedek Anahtarı: " . $backup_key);
 	    }
 
 	    if (isset($params['categories']) && is_array($params['categories'])) {
@@ -193,14 +179,12 @@ class KAF_Post_Operations {
 	        }
 	        if (!empty($valid_cats)) {
 	            wp_set_post_categories($post_id, $valid_cats, false);
-	            error_log("KAF_Post_Operations: Post ID " . $post_id . " kategorileri guncellendi.");
 	        }
 	    }
 
-	    $updated = wp_update_post($post_data, true);
+	    $updated = KAF_Content::update_post($post_data, true);
 
 	    if (is_wp_error($updated)) {
-	        error_log("KAF_Post_Operations: wp_update_post hata döndürdü. Post ID: " . $post_id . " - Hata: " . $updated->get_error_message());
 	        return new WP_Error(
 	            'content_update_failed',
 	            'İçerik güncellenirken bir WordPress hatası oluştu.',
@@ -208,7 +192,6 @@ class KAF_Post_Operations {
 	        );
 	    }
 
-	    error_log("KAF_Post_Operations: İçerik başarıyla güncellendi. Post ID: " . $post_id);
 	    return new WP_REST_Response(array(
 	        'success' => true,
 	        'post_id' => $post_id,
@@ -218,13 +201,11 @@ class KAF_Post_Operations {
 	}
 
 	public function restore_content_from_backup($request) {
-	    error_log("KAF_Post_Operations: restore_content_from_backup çağrıldı.");
 	    $params = $request->get_params();
 	    $post_id = (int)$params['post_id'];
-	    $specific_backup_key = isset($params['backup_key']) ? $params['backup_key'] : null;
+	    $specific_backup_key = isset($params['backup_key']) ? sanitize_key($params['backup_key']) : null;
 
 	    if ($post_id <= 0 || !get_post($post_id)) {
-	        error_log("KAF_Post_Operations: Geçersiz veya bulunamayan Post ID: " . $post_id);
 	        return new WP_Error('invalid_post_id', 'Geçersiz veya bulunamayan bir yazı ID\'si gönderildi.', array('status' => 404));
 	    }
 
@@ -233,8 +214,6 @@ class KAF_Post_Operations {
 
 	    if ($specific_backup_key) {
 
-	        error_log("KAF_Post_Operations: Spesifik yedek aranıyor. Anahtar: " . $specific_backup_key . ", Post ID: " . $post_id);
-
 	        $content = get_post_meta($post_id, $specific_backup_key, true);
 	        if (!empty($content)) {
 	            $backup_key = $specific_backup_key;
@@ -242,11 +221,10 @@ class KAF_Post_Operations {
 	        }
 	    } else {
 
-	        error_log("KAF_Post_Operations: En son yedek aranıyor. Post ID: " . $post_id);
 	        global $wpdb;
 	        $meta_key_pattern = '_kaf_ai_backup_%';
 
-	        $latest_backup = $wpdb->get_row($wpdb->prepare(
+	        $latest_backup = $wpdb->get_row($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	            "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s ORDER BY meta_key DESC LIMIT 1",
 	            $post_id,
 	            $meta_key_pattern
@@ -259,27 +237,21 @@ class KAF_Post_Operations {
 	    }
 
 	    if (empty($backup_key)) {
-	        error_log("KAF_Post_Operations: Geri yüklenecek yedek bulunamadı. Post ID: " . $post_id);
 	        return new WP_Error('backup_not_found', 'Geri yüklenecek bir yedek bulunamadı.', array('status' => 404));
 	    }
 
-	    error_log("KAF_Post_Operations: Yedek bulundu. Anahtar: " . $backup_key . ", Post ID: " . $post_id);
-
 	    $post_data = array(
 	        'ID' => $post_id,
-	        'post_content' => $backup_content,
+	        'post_content' => KAF_Content::keep_related_block($backup_content, get_post_field('post_content', $post_id)),
 	    );
-	    $updated = wp_update_post($post_data, true);
+	    $updated = KAF_Content::update_post($post_data, true);
 
 	    if (is_wp_error($updated)) {
-	        error_log("KAF_Post_Operations: Yedek geri yüklenirken hata. Post ID: " . $post_id . " - Hata: " . $updated->get_error_message());
 	        return new WP_Error('restore_failed', 'Yedek geri yüklenirken bir hata oluştu.', array('status' => 500));
 	    }
 
 	    delete_post_meta($post_id, $backup_key);
-	    error_log("KAF_Post_Operations: Kullanılan yedek silindi. Anahtar: " . $backup_key);
 
-	    error_log("KAF_Post_Operations: İçerik başarıyla yedekten geri yüklendi. Post ID: " . $post_id);
 	    return new WP_REST_Response(array(
 	        'success' => true,
 	        'post_id' => $post_id,
@@ -330,22 +302,17 @@ class KAF_Post_Operations {
 	}
 
 	public function get_content($request) {
-	    error_log("KAF_Post_Operations: get_content çağrıldı.");
 	    $params = $request->get_params();
 	    $post_id = 0;
 
 	    if (!empty($params['url'])) {
-	        error_log("KAF_Post_Operations: URL ile post ID aranıyor: " . $params['url']);
 	        $post_id = KAF_Content::resolve_post_id_for_url($params['url']);
 	    }
 	    elseif (!empty($params['post_id'])) {
-	        error_log("KAF_Post_Operations: ID ile post ID alınıyor: " . $params['post_id']);
 	        $post_id = (int)$params['post_id'];
 	    }
 
 	    if ($post_id === 0) {
-	        $identifier = isset($params['url']) ? $params['url'] : (isset($params['post_id']) ? $params['post_id'] : 'yok');
-	        error_log("KAF_Post_Operations: İçerik getirilemedi. Geçerli post ID bulunamadı. Gönderilen: " . $identifier);
 	        return new WP_Error('post_not_found', 'Belirtilen URL veya ID ile eşleşen bir içerik bulunamadı.', array('status' => 404));
 	    }
 
@@ -360,7 +327,6 @@ class KAF_Post_Operations {
 
 	    // wp-plugin.md#R25
 	    if (KAF_Content::post_builder_kind($post_id) === 'elementor') {
-	        error_log("KAF_Post_Operations: Elementor sayfası tespit edildi. Post ID: " . $post_id);
 	        $page_builder = 'elementor';
 	        $elementor_json = get_post_meta($post_id, '_elementor_data', true);
 	        if (!empty($elementor_json)) {
@@ -368,8 +334,6 @@ class KAF_Post_Operations {
 	            $builder_data = json_decode($elementor_json, true);
 	        }
 	    }
-
-	    error_log("KAF_Post_Operations: İçerik başarıyla bulundu ve getirildi. Post ID: " . $post_id);
 
 	    $categories = array();
 	    foreach (wp_get_post_categories($post_id) as $cid) {
@@ -411,7 +375,7 @@ class KAF_Post_Operations {
         }
 
         global $wpdb;
-        $rows = $wpdb->get_results($wpdb->prepare(
+        $rows = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s ORDER BY meta_key ASC",
             $post_id,
             '_kaf_ai_backup_%'
@@ -444,7 +408,7 @@ class KAF_Post_Operations {
             );
         }
 
-        $updated = wp_update_post(array(
+        $updated = KAF_Content::update_post(array(
             'ID' => $params['id'],
             'post_status' => $params['status']
         ));

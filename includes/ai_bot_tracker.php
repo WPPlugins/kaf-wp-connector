@@ -43,13 +43,13 @@ class KAF_AI_Bot_Tracker {
         if (is_admin() || wp_doing_ajax() || wp_doing_cron()) return;
         if (defined('REST_REQUEST') && REST_REQUEST) return;
         if (defined('WP_CLI') && WP_CLI) return;
-        if (empty($_SERVER['HTTP_USER_AGENT'])) return;
+        $ua = KAF_Content::server_var('HTTP_USER_AGENT');
+        if ($ua === '') return;
         if ($this->api_key() === '') return;
 
-        $ua = (string) $_SERVER['HTTP_USER_AGENT'];
         if (!$this->matches($ua)) return;
 
-        $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
+        $uri = KAF_Content::request_uri();
         $this->pending[] = array(
             'url' => substr($uri, 0, 512),
             'ua'  => substr($ua, 0, 512),
@@ -60,10 +60,8 @@ class KAF_AI_Bot_Tracker {
 
     private function client_ip() {
         foreach (array('HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR') as $k) {
-            if (!empty($_SERVER[$k])) {
-                $ip = trim((string) $_SERVER[$k]);
-                if (filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
-            }
+            $ip = trim(KAF_Content::server_var($k));
+            if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
         }
         return '';
     }
@@ -134,7 +132,7 @@ class KAF_AI_Bot_Tracker {
         $se = isset($cfg['site_events']) ? $cfg['site_events'] : null;
         if (empty($se['enabled']) || empty($se['token']) || empty($se['src']) || empty($se['api'])) return;
         echo "\n<!-- KAF Interaction Tracking -->\n";
-        echo '<script src="' . esc_url($se['src']) . '" data-kaf-events="' . esc_attr($se['token'])
+        echo '<script src="' . esc_url($se['src']) . '" data-kaf-events="' . esc_attr($se['token']) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
             . '" data-api-url="' . esc_attr($se['api'])
             . '" data-no-optimize="1" data-cfasync="false" nowprocket nitro-exclude defer></script>' . "\n";
     }

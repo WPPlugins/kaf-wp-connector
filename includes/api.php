@@ -19,7 +19,7 @@ class KAF_API {
         if (!is_wp_error($result)) {
             return $result;
         }
-        $request_uri = $_SERVER['REQUEST_URI'] ?? '';
+        $request_uri = KAF_Content::request_uri();
         if (strpos($request_uri, '/wp-json/kaf/') !== false) {
             return null;
         }
@@ -36,7 +36,7 @@ class KAF_API {
                 'title' => array(
                     'required' => true,
                     'type' => 'string',
-                    'sanitize_callback' => 'sanitize_text_field'
+                    'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
                 ),
                 'content' => array(
                     'required' => true,
@@ -89,7 +89,7 @@ class KAF_API {
 		        'title' => array(
 		            'required' => false,
 		            'type' => 'string',
-		            'sanitize_callback' => 'sanitize_text_field'
+		            'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
 		        ),
 		        'content' => array(
 		            'required' => false,
@@ -207,12 +207,12 @@ class KAF_API {
                 'name' => array(
                     'required' => true,
                     'type' => 'string',
-                    'sanitize_callback' => 'sanitize_text_field'
+                    'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
                 ),
                 'description' => array(
                     'required' => false,
                     'type' => 'string',
-                    'sanitize_callback' => 'sanitize_text_field'
+                    'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
                 ),
                 'slug' => array(
                     'required' => false,
@@ -239,6 +239,19 @@ class KAF_API {
             'permission_callback' => array($this, 'check_api_permission')
         ));
 
+        register_rest_route('kaf/v1', '/pair', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'pair_connection'),
+            'permission_callback' => array($this, 'check_admin_permission'),
+            'args' => array(
+                'code' => array(
+                    'required' => true,
+                    'type' => 'string',
+                    'sanitize_callback' => 'sanitize_text_field'
+                )
+            )
+        ));
+
         register_rest_route('kaf/v1', '/site-info', array(
             'methods' => 'GET',
             'callback' => array($this, 'get_site_info'),
@@ -257,7 +270,7 @@ class KAF_API {
                 'new_title' => array(
                     'required' => true,
                     'type' => 'string',
-                    'sanitize_callback' => 'sanitize_text_field'
+                    'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
                 )
             )
         ));
@@ -274,7 +287,7 @@ class KAF_API {
 		        'new_description' => array(
 		            'required' => true,
 		            'type' => 'string',
-		            'sanitize_callback' => 'sanitize_text_field'
+		            'sanitize_callback' => array('KAF_SEO_Repair_Apply', 'clean_text')
 		        )
 		    )
 		));
@@ -332,6 +345,58 @@ class KAF_API {
 		            'type' => 'string'
 		        )
 		    )
+		));
+
+		register_rest_route('kaf/v1', '/llms/update', array(
+		    'methods' => 'POST',
+		    'callback' => function($request) {
+		        $result = $this->main->llms->update_llms_txt($request->get_param('content'));
+		        if (is_wp_error($result)) {
+		            return $result;
+		        }
+		        return array_merge(array('success' => true), $result);
+		    },
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array(
+		        'content' => array(
+		            'required' => true,
+		            'type' => 'string'
+		        )
+		    )
+		));
+
+		register_rest_route('kaf/v1', '/indexnow/update', array(
+		    'methods' => 'POST',
+		    'callback' => function($request) {
+		        $result = $this->main->indexnow->update_key($request->get_param('key'));
+		        if (is_wp_error($result)) {
+		            return $result;
+		        }
+		        return array_merge(array('success' => true), $result);
+		    },
+		    'permission_callback' => array($this, 'check_api_permission'),
+		    'args' => array(
+		        'key' => array(
+		            'required' => true,
+		            'type' => 'string'
+		        )
+		    )
+		));
+
+		register_rest_route('kaf/v1', '/indexnow/delete', array(
+		    'methods' => 'POST',
+		    'callback' => function() {
+		        return array_merge(array('success' => true), $this->main->indexnow->delete_key());
+		    },
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
+
+		register_rest_route('kaf/v1', '/llms/delete', array(
+		    'methods' => 'POST',
+		    'callback' => function() {
+		        return array_merge(array('success' => true), $this->main->llms->delete_llms_txt());
+		    },
+		    'permission_callback' => array($this, 'check_api_permission')
 		));
 
 		register_rest_route('kaf/v1', '/robots/get', array(
@@ -508,6 +573,11 @@ class KAF_API {
 		    'permission_callback' => array($this, 'check_api_permission'),
 		    'args' => array('lang' => array('required' => true, 'type' => 'string'))
 		));
+		register_rest_route('kaf/v1', '/seo-repair/server-config', array(
+		    'methods' => array('GET', 'POST'),
+		    'callback' => array($this->main->server_config, 'handle'),
+		    'permission_callback' => array($this, 'check_api_permission')
+		));
 		register_rest_route('kaf/v1', '/seo-repair/hreflang-config', array(
 		    'methods' => 'GET',
 		    'callback' => array($this->main->hreflang_extensions, 'get_config'),
@@ -622,6 +692,24 @@ class KAF_API {
         }
 
         return $connection_code === $auth_header;
+    }
+
+    public function check_admin_permission($request) {
+        return is_user_logged_in() && current_user_can('manage_options');
+    }
+
+    public function pair_connection($request) {
+        $code = (string) $request->get_param('code');
+        if (!preg_match('/^KAF_[A-Za-z0-9_-]+$/', $code)) {
+            return new WP_Error('kaf_invalid_code', 'Invalid connection code.', array('status' => 400));
+        }
+
+        $this->main->admin->store_connection_code($code, 'Bağlantı kuruldu (KAF Panel otomatik kurulum).');
+
+        return rest_ensure_response(array(
+            'success' => true,
+            'site_url' => home_url()
+        ));
     }
 
     public function get_eligible_authors() {

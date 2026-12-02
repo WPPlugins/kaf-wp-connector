@@ -21,7 +21,7 @@ class KAF_Headings_Operations {
 
     public function update_headings($request) {
         $params = $request->get_params();
-        $url = isset($params['url']) ? sanitize_text_field($params['url']) : '';
+        $url = isset($params['url']) ? esc_url_raw((string) $params['url']) : '';
         $headings = isset($params['headings']) ? $params['headings'] : array();
 
         if (empty($url) || empty($headings) || !is_array($headings)) {
@@ -32,52 +32,15 @@ class KAF_Headings_Operations {
 
         $post_id = KAF_Content::resolve_post_id_for_url($url);
 
-        $home_url = home_url();
-        $home_url_with_slash = trailingslashit($home_url);
-        $home_url_without_slash = untrailingslashit($home_url);
-        $url_with_slash = trailingslashit($url);
-        $url_without_slash = untrailingslashit($url);
-
-        error_log("Gelen URL: " . $url);
-        error_log("Home URL: " . $home_url);
-        error_log("URL to PostID sonucu: " . $post_id);
-        error_log("Gelen H etiketleri: " . json_encode($headings));
-
-        if (!$post_id && (
-            $url_with_slash === $home_url_with_slash ||
-            $url_without_slash === $home_url_without_slash ||
-            $url_with_slash === $home_url_without_slash . '/' ||
-            $url_without_slash === rtrim($home_url_with_slash, '/')
-        )) {
-
-            $show_on_front = get_option('show_on_front');
-            $page_on_front = get_option('page_on_front');
-            error_log("Anasayfa kontrolü: show_on_front=" . $show_on_front . ", page_on_front=" . $page_on_front);
-
-            if ($show_on_front === 'page' && $page_on_front > 0) {
-
-                $post_id = $page_on_front;
-                error_log("Anasayfa statik sayfa, post_id=" . $post_id);
-            } else {
-
+        if (!$post_id && KAF_Meta_Operations::is_home_url($url)) {
+            $post_id = KAF_Meta_Operations::front_page_id();
+            if (!$post_id) {
                 return new WP_Error('home_page_posts', 'En son yazılar anasayfası için H etiketleri güncellenemez', array('status' => 400));
             }
         }
 
         if (!$post_id) {
-
-            $parsed_url = parse_url($url);
-            $path = isset($parsed_url['path']) ? $parsed_url['path'] : '';
-
-            if (!empty($path)) {
-                global $wpdb;
-                $sql = $wpdb->prepare(
-                    "SELECT ID FROM $wpdb->posts WHERE post_status = 'publish' AND (post_name = %s OR post_name = %s)",
-                    trim($path, '/'),
-                    basename($path)
-                );
-                $post_id = $wpdb->get_var($sql);
-            }
+            $post_id = KAF_Meta_Operations::find_post_by_path($url);
         }
 
         if (!$post_id) {
@@ -98,22 +61,19 @@ class KAF_Headings_Operations {
 		$h1_updated = $result['h1_updated'];
 
 		if (!$changes_made && !$h1_updated) {
-		    error_log("İçerik değişmedi. Mevcut içerik: " . substr($original_content, 0, 100) . "...");
-		    error_log("Gelen H etiketleri: " . json_encode($headings));
 		    return new WP_Error('no_changes', 'H etiketleri güncellenemedi veya değişiklik yapılmadı', array('status' => 400));
 		}
 
 		$post_data = array(
 		    'ID' => $post_id,
-		    'post_content' => $updated_content
+		    'post_content' => KAF_SEO_Repair_Apply::kses_body($updated_content, $original_content)
 		);
 
 		if (isset($headings['HEADING001']) && !is_array($headings['HEADING001'])) {
-		    $post_data['post_title'] = $headings['HEADING001'];
-		    error_log("Post başlığı da güncelleniyor: " . $headings['HEADING001']);
+		    $post_data['post_title'] = KAF_SEO_Repair_Apply::clean_text($headings['HEADING001']);
 		}
 
-		$result = wp_update_post($post_data);
+		$result = KAF_Content::update_post($post_data);
 
         if (is_wp_error($result)) {
             return new WP_Error('update_failed', 'İçerik güncellenirken bir hata oluştu: ' . $result->get_error_message(), array('status' => 500));
@@ -163,8 +123,6 @@ class KAF_Headings_Operations {
 	        }
 	    }
 
-	    error_log("Sayfa başlığı H1 olarak görüntüleniyor mu: " . ($post_title_is_h1 ? "Evet" : "Hayır"));
-
 	    foreach ($headings as $level => $heading_texts) {
 	        if (!is_array($heading_texts)) {
 	            $heading_texts = array($heading_texts);
@@ -180,16 +138,12 @@ class KAF_Headings_Operations {
 	            $pattern = "/<h1[^>]*>(.*?)<\/h1>/is";
 	            preg_match_all($pattern, $updated_content, $matches, PREG_SET_ORDER);
 
-	            error_log("H1 etiketleri bulundu: " . count($matches) . " adet");
-
 	            if ($post_title_is_h1) {
 
 	                if (count($matches) > 0) {
 	                    foreach ($matches as $match) {
 	                        $updated_content = str_replace($match[0], '', $updated_content);
-	                        $changes_made = true;
-	                        error_log("İçerikteki H1 etiketi silindi: " . $match[0]);
-	                    }
+	                        $changes_made = true;	                    }
 	                }
 
 	                $h1_updated = true;
@@ -210,21 +164,14 @@ class KAF_Headings_Operations {
 
 	                            $updated_content = str_replace($old_heading_tag, $new_heading_tag, $updated_content);
 	                            $changes_made = true;
-	                            $h1_updated = true;
-
-	                            error_log("H1 etiketi güncellendi: " . $old_heading_content . " -> " . $new_heading_content);
-	                        }
-	                    } else {
-	                        error_log("H1 etiketi zaten aynı içeriğe sahip: " . $old_heading_content);
-	                        $h1_updated = true;
+	                            $h1_updated = true;	                        }
+	                    } else {	                        $h1_updated = true;
 	                    }
 
 	                    if (count($matches) > 1) {
 	                        for ($i = 1; $i < count($matches); $i++) {
 	                            $updated_content = str_replace($matches[$i][0], '', $updated_content);
-	                            $changes_made = true;
-	                            error_log("Fazladan H1 etiketi silindi: " . $matches[$i][0]);
-	                        }
+	                            $changes_made = true;	                        }
 	                    }
 	                } else {
 
@@ -237,10 +184,7 @@ class KAF_Headings_Operations {
 	                    }
 
 	                    $changes_made = true;
-	                    $h1_updated = true;
-
-	                    error_log("Yeni H1 etiketi eklendi: " . $heading_texts[0]);
-	                }
+	                    $h1_updated = true;	                }
 	            }
 
 	            continue;
@@ -248,21 +192,12 @@ class KAF_Headings_Operations {
 
 	        $pattern = "/<h{$h_level}[^>]*>(.*?)<\/h{$h_level}>/is";
 	        preg_match_all($pattern, $updated_content, $matches, PREG_SET_ORDER);
-
-	        error_log("H{$h_level} etiketleri bulundu: " . count($matches) . " adet");
-
-	        foreach ($matches as $index => $match) {
-	            error_log("Bulunan H{$h_level} etiketi #{$index}: " . $match[0]);
-	        }
-
 	        for ($i = 0; $i < count($matches) && $i < count($heading_texts); $i++) {
 	            $old_heading_tag = $matches[$i][0];
 	            $old_heading_content = $matches[$i][1];
 	            $new_heading_content = $heading_texts[$i];
 
-	            if (trim($old_heading_content) === trim($new_heading_content)) {
-	                error_log("H{$h_level} etiketi #{$i} zaten aynı içeriğe sahip: " . $old_heading_content);
-	                continue;
+	            if (trim($old_heading_content) === trim($new_heading_content)) {	                continue;
 	            }
 
 	            if (preg_match("/<h{$h_level}[^>]*>/i", $old_heading_tag, $opening_tag)) {
@@ -272,16 +207,10 @@ class KAF_Headings_Operations {
 
 	                $updated_content = str_replace($old_heading_tag, $new_heading_tag, $updated_content);
 	                $changes_made = true;
-
-	                error_log("H{$h_level} etiketi #{$i} güncellendi: " . $old_heading_content . " -> " . $new_heading_content);
-	            } else {
-	                error_log("H{$h_level} etiketinin açılış kısmı bulunamadı: " . $old_heading_tag);
 	            }
 	        }
 
 	        if (count($matches) < count($heading_texts)) {
-	            error_log("Yeterli sayıda H{$h_level} etiketi yok. " . count($matches) . " adet var, " . count($heading_texts) . " adet olmalı. Yeni etiketler ekleniyor.");
-
 	            for ($i = count($matches); $i < count($heading_texts); $i++) {
 	                $new_heading = "<h{$h_level}>" . $heading_texts[$i] . "</h{$h_level}>";
 
@@ -293,10 +222,7 @@ class KAF_Headings_Operations {
 	                    $updated_content .= "\n\n" . $new_heading;
 	                }
 
-	                $changes_made = true;
-
-	                error_log("Yeni H{$h_level} etiketi #{$i} eklendi: " . $heading_texts[$i]);
-	            }
+	                $changes_made = true;	            }
 	        }
 	    }
 

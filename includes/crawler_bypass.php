@@ -17,9 +17,7 @@ class KAF_Crawler_Bypass {
         if (empty($expected)) {
             return false;
         }
-        $header = isset($_SERVER['HTTP_X_KAF_PROJECT_TOKEN'])
-            ? $_SERVER['HTTP_X_KAF_PROJECT_TOKEN']
-            : '';
+        $header = KAF_Content::server_var('HTTP_X_KAF_PROJECT_TOKEN');
         if (empty($header)) {
             return false;
         }

@@ -102,7 +102,7 @@ class KAF_Manage_Content {
 
         }
 
-        $res = wp_update_post(array(
+        $res = KAF_Content::update_post(array(
             'ID' => $id,
             'post_status' => $new_status,
         ), true);

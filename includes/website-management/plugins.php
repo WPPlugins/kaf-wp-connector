@@ -14,9 +14,7 @@ class KAF_Manage_Plugins {
     public function __construct($main) {
         $this->main = $main;
 
-        add_filter('pre_set_site_transient_update_plugins', array($this, 'filter_locked_from_updates'), 50);
-
-        add_filter('auto_update_plugin', array($this, 'block_locked_auto_update'), 10, 2);
+        add_filter('upgrader_pre_install', array($this, 'block_locked_install'), 10, 2);
     }
 
     private function ensure_includes() {
@@ -350,22 +348,11 @@ class KAF_Manage_Plugins {
         ), 200);
     }
 
-    public function filter_locked_from_updates($value) {
-        if (empty($value) || empty($value->response)) return $value;
+    public function block_locked_install($response, $hook_extra) {
+        if (is_wp_error($response) || !is_array($hook_extra) || empty($hook_extra['plugin'])) return $response;
         $locks = $this->get_locks();
-        if (empty($locks)) return $value;
-        foreach (array_keys($locks) as $file) {
-            unset($value->response[$file]);
-        }
-        return $value;
-    }
-
-    public function block_locked_auto_update($update, $item) {
-        $locks = $this->get_locks();
-        if (empty($locks)) return $update;
-        $file = is_object($item) && isset($item->plugin) ? $item->plugin : null;
-        if ($file && !empty($locks[$file])) return false;
-        return $update;
+        if (empty($locks[$hook_extra['plugin']])) return $response;
+        return new WP_Error('kaf_plugin_locked', 'Bu eklentinin sürümü KAF AI panelinden kilitlendi; kilit kaldırılmadan güncellenmez.');
     }
 
     private function resolve_plugin_file($slug_or_file) {

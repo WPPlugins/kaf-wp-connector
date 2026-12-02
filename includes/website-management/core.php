@@ -162,7 +162,7 @@ class KAF_Manage_Core {
         global $wpdb;
         if (!$wpdb) return null;
         try {
-            $row = $wpdb->get_row("SELECT VERSION() AS v", ARRAY_A);
+            $row = $wpdb->get_row("SELECT VERSION() AS v", ARRAY_A); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             return $row['v'] ?? null;
         } catch (Throwable $e) {
             return null;

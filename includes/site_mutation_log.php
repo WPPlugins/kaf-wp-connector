@@ -17,8 +17,11 @@ class KAF_Site_Mutation_Log {
         'kaf_parse_time_config'   => array('label' => 'Parse-Time Filter', 'icon' => 'controls-forward'),
         'kaf_image_attrs'         => array('label' => 'Görsel Politikaları', 'icon' => 'format-image'),
         'kaf_image_loading_policy'=> array('label' => 'Görsel Loading', 'icon' => 'format-image'),
+        'kaf_image_alt_site_map'  => array('label' => 'Görsel ALT (site geneli)', 'icon' => 'format-image'),
         'kaf_lang_code'           => array('label' => 'Dil Kodu', 'icon' => 'admin-site-alt3'),
         'kaf_robots_txt_content'  => array('label' => 'Robots.txt', 'icon' => 'shield-alt'),
+        'kaf_llms_txt_content'    => array('label' => 'llms.txt', 'icon' => 'media-text'),
+        'kaf_indexnow_key'        => array('label' => 'IndexNow', 'icon' => 'megaphone'),
         'kaf_sitemap_urls'        => array('label' => 'Sitemap', 'icon' => 'networking'),
         'kaf_removals'            => array('label' => 'Eleman Kaldırma', 'icon' => 'trash'),
     );
@@ -108,7 +111,7 @@ class KAF_Site_Mutation_Log {
         $log = !empty($raw) ? (json_decode($raw, true) ?: array()) : array();
         if (!is_array($log)) $log = array();
 
-        $opt_filter = isset($_GET['opt']) ? sanitize_text_field(wp_unslash($_GET['opt'])) : '';
+        $opt_filter = KAF_Content::query_arg('opt');
         if (!empty($opt_filter)) {
             $log = array_values(array_filter($log, function ($e) use ($opt_filter) {
                 return ($e['option'] ?? '') === $opt_filter;

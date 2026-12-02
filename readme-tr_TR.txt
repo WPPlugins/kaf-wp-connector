@@ -2,9 +2,9 @@
 Contributors: simurdigital
 Tags: seo, yapay-zeka-seo, seo-otomasyon, yapay-zeka-aracı
 Requires at least: 5.0
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.49
+Stable tag: 1.4.74
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,83 @@ Evet. v1.4.2 itibarıyla eklenti, bir güvenlik eklentisi veya kod REST API'yi t
 6. KAF panel WordPress entegrasyon sekmesi — bağlantı kartı, otomasyon modu seçici ve KAF panosundaki adım adım kurulum rehberi.
 
 == Değişiklik Günlüğü ==
+
+= 1.4.74 =
+* SEO düzeltme durum raporlamasında iyileştirmeler.
+
+= 1.4.73 =
+* WordPress kodlama standartlarına uygun güvenlik ve kod kalitesi iyileştirmeleri.
+* WordPress 7.2 ve PHP 8.6 uyumluluğu.
+
+= 1.4.72 =
+* Görsel SEO düzeltmelerinde iyileştirmeler.
+
+= 1.4.71 =
+* İçerik güncellemelerinde ve SEO değişikliklerinin geri alınmasında iyileştirmeler.
+
+= 1.4.70 =
+* Arama motoru güncelleme bildirimleri.
+
+= 1.4.69 =
+* SEO değişikliği yönetiminde iyileştirmeler.
+
+= 1.4.68 =
+* Bağlantı işlemede iyileştirmeler.
+
+= 1.4.67 =
+* SEO düzeltmelerinin uygulanmasında iyileştirmeler.
+
+= 1.4.66 =
+* Öne çıkan görsel güncellemelerinde iyileştirmeler.
+
+= 1.4.65 =
+* YouTube akışını sayfaya eklemek için kısa kod eklendi.
+
+= 1.4.64 =
+* Yapay zekâ arama görünürlüğü desteğinde iyileştirmeler.
+
+= 1.4.63 =
+* SEO düzeltmelerinin uygulanmasında iyileştirmeler.
+
+= 1.4.62 =
+* Bağlantı kurulumunda iyileştirmeler.
+* Yeni yazı yayınlamada iyileştirmeler.
+
+= 1.4.61 =
+* SEO düzeltmelerinde eklenen içerik bloklarında iyileştirmeler.
+
+= 1.4.60 =
+* SEO düzeltmelerinde yapılandırılmış veri kaldırma iyileştirmeleri.
+
+= 1.4.59 =
+* İç linklerdeki SEO düzeltmelerinde iyileştirmeler.
+
+= 1.4.58 =
+* Sayfa başlıklarındaki SEO düzeltmelerinde iyileştirmeler.
+
+= 1.4.57 =
+* Sayfa içeriğindeki SEO düzeltmelerinde iyileştirmeler.
+
+= 1.4.56 =
+* Sayfa içerik bloklarındaki SEO düzeltmelerinde iyileştirmeler.
+
+= 1.4.55 =
+* SEO düzeltmelerinde iyileştirmeler ve eklenti kaldırılırken yeni seçenekler.
+
+= 1.4.54 =
+* SEO düzeltmelerinde ve gömülü içerikte iyileştirmeler ve düzeltmeler.
+
+= 1.4.53 =
+* Kanonik adres işlemede iyileştirmeler ve düzeltmeler.
+
+= 1.4.52 =
+* İç link işlemede iyileştirmeler ve düzeltmeler.
+
+= 1.4.51 =
+* Site sohbet botunu sayfaya eklemek için kısa kod eklendi.
+
+= 1.4.50 =
+* Google yorumlarını sayfaya eklemek için kısa kod eklendi.
 
 = 1.4.49 =
 * Site formlarını sayfaya eklemek için kısa kod eklendi.

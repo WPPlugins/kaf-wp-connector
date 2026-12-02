@@ -22,7 +22,7 @@ class KAF_Term_Target {
         if (!is_string($url) || $url === '') return 0;
         if (!preg_match('#^https?://#i', $url)) return 0;
 
-        $path = (string) parse_url($url, PHP_URL_PATH);
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
         $path = trim($path, '/');
         if ($path === '') return 0;
 

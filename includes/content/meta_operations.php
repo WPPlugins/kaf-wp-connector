@@ -11,46 +11,52 @@ class KAF_Meta_Operations {
         $this->main = $main;
     }
 
+    public static function is_home_url($url) {
+        $home = home_url();
+        $with = trailingslashit($url);
+        $without = untrailingslashit($url);
+        return $with === trailingslashit($home)
+            || $without === untrailingslashit($home)
+            || $with === untrailingslashit($home) . '/'
+            || $without === rtrim(trailingslashit($home), '/');
+    }
+
+    public static function find_post_by_path($url) {
+        $parsed_url = wp_parse_url($url);
+        $path = isset($parsed_url['path']) ? $parsed_url['path'] : '';
+        if (empty($path)) return 0;
+        global $wpdb;
+        return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->prepare(
+                "SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND (post_name = %s OR post_name = %s)",
+                trim($path, '/'),
+                basename($path)
+            )
+        );
+    }
+
+    public static function front_page_id() {
+        if (get_option('show_on_front') === 'page' && (int) get_option('page_on_front') > 0) {
+            return (int) get_option('page_on_front');
+        }
+        return 0;
+    }
+
     public function update_title($request) {
         $params = $request->get_params();
-        $url = isset($params['url']) ? sanitize_text_field($params['url']) : '';
-        $new_title = isset($params['new_title']) ? sanitize_text_field($params['new_title']) : '';
+        $url = isset($params['url']) ? esc_url_raw((string) $params['url']) : '';
+        $new_title = isset($params['new_title']) ? KAF_SEO_Repair_Apply::clean_text($params['new_title']) : '';
 
         if (empty($url) || empty($new_title)) {
             return new WP_Error('missing_params', 'URL ve yeni başlık gereklidir', array('status' => 400));
         }
 
         $url = trailingslashit($url);
-
         $post_id = KAF_Content::resolve_post_id_for_url($url);
 
-        $home_url = home_url();
-        $home_url_with_slash = trailingslashit($home_url);
-        $home_url_without_slash = untrailingslashit($home_url);
-        $url_with_slash = trailingslashit($url);
-        $url_without_slash = untrailingslashit($url);
-
-        error_log("Gelen URL: " . $url);
-        error_log("Home URL: " . $home_url);
-        error_log("URL to PostID sonucu: " . $post_id);
-
-        if (!$post_id && (
-            $url_with_slash === $home_url_with_slash ||
-            $url_without_slash === $home_url_without_slash ||
-            $url_with_slash === $home_url_without_slash . '/' ||
-            $url_without_slash === rtrim($home_url_with_slash, '/')
-        )) {
-
-            $show_on_front = get_option('show_on_front');
-            $page_on_front = get_option('page_on_front');
-            error_log("Anasayfa kontrolü: show_on_front=" . $show_on_front . ", page_on_front=" . $page_on_front);
-
-            if ($show_on_front === 'page' && $page_on_front > 0) {
-
-                $post_id = $page_on_front;
-                error_log("Anasayfa statik sayfa, post_id=" . $post_id);
-            } else {
-
+        if (!$post_id && self::is_home_url($url)) {
+            $post_id = self::front_page_id();
+            if (!$post_id) {
                 update_option('blogname', $new_title);
 
                 if (defined('WPSEO_VERSION')) {
@@ -72,19 +78,7 @@ class KAF_Meta_Operations {
         }
 
         if (!$post_id) {
-
-            $parsed_url = parse_url($url);
-            $path = isset($parsed_url['path']) ? $parsed_url['path'] : '';
-
-            if (!empty($path)) {
-                global $wpdb;
-                $sql = $wpdb->prepare(
-                    "SELECT ID FROM $wpdb->posts WHERE post_status = 'publish' AND (post_name = %s OR post_name = %s)",
-                    trim($path, '/'),
-                    basename($path)
-                );
-                $post_id = $wpdb->get_var($sql);
-            }
+            $post_id = self::find_post_by_path($url);
         }
 
         if (!$post_id) {
@@ -95,25 +89,19 @@ class KAF_Meta_Operations {
         $updated = false;
         $seo_plugins_updated = array();
 
-        error_log("Post ID: " . $post_id . " için meta başlık güncelleme başlıyor");
-
         if (defined('WPSEO_VERSION')) {
-            error_log("Yoast SEO bulundu");
             update_post_meta($post_id, '_yoast_wpseo_title', $new_title);
-            error_log("Yoast SEO update result: " . var_export($result, true));
             $seo_plugins_updated[] = 'Yoast SEO';
             $updated = true;
         }
 
         if (class_exists('RankMath')) {
-            error_log("Rank Math bulundu");
             update_post_meta($post_id, 'rank_math_title', $new_title);
             $seo_plugins_updated[] = 'Rank Math';
             $updated = true;
         }
 
         if (class_exists('AIOSEO\Plugin\Common\Main')) {
-            error_log("AIOSEO bulundu");
             update_post_meta($post_id, '_aioseop_title', $new_title);
             update_post_meta($post_id, '_aioseo_title', $new_title);
             $seo_plugins_updated[] = 'All in One SEO';
@@ -121,14 +109,12 @@ class KAF_Meta_Operations {
         }
 
         if (defined('SEOPRESS_VERSION')) {
-            error_log("SEOPRESS_VERSION bulundu");
             update_post_meta($post_id, '_seopress_titles_title', $new_title);
             $seo_plugins_updated[] = 'SEOPress';
             $updated = true;
         }
 
         if (class_exists('The_SEO_Framework')) {
-            error_log("The_SEO_Framework bulundu");
             update_post_meta($post_id, '_genesis_title', $new_title);
             update_post_meta($post_id, '_tsf_title', $new_title);
             $seo_plugins_updated[] = 'The SEO Framework';
@@ -136,60 +122,34 @@ class KAF_Meta_Operations {
         }
 
         if (defined('SU_PLUGIN_NAME')) {
-            error_log("SU_PLUGIN_NAME bulundu");
             update_post_meta($post_id, '_su_title', $new_title);
             $seo_plugins_updated[] = 'SEO Ultimate';
             $updated = true;
         }
 
         if (!$updated) {
-            error_log("SEO eklentisi bulunamadı, WordPress ve tema meta alanları güncelleniyor");
-
-            $result1 = update_post_meta($post_id, '_wp_title', $new_title);
-            error_log("_wp_title güncelleme sonucu: " . var_export($result1, true));
-
-            $result2 = update_post_meta($post_id, '_meta_title', $new_title);
-            error_log("_meta_title güncelleme sonucu: " . var_export($result2, true));
-
-            $result3 = update_post_meta($post_id, 'meta_title', $new_title);
-            error_log("meta_title güncelleme sonucu: " . var_export($result3, true));
-
-            $result4 = update_post_meta($post_id, '_title', $new_title);
-            error_log("_title güncelleme sonucu: " . var_export($result4, true));
-
-            $result5 = update_post_meta($post_id, 'seo_title', $new_title);
-            error_log("seo_title güncelleme sonucu: " . var_export($result5, true));
-
-            if ($result1 !== false || $result2 !== false || $result3 !== false || $result4 !== false || $result5 !== false) {
+            $any = false;
+            foreach (array('_wp_title', '_meta_title', 'meta_title', '_title', 'seo_title') as $key) {
+                if (update_post_meta($post_id, $key, $new_title) !== false) $any = true;
+            }
+            if ($any) {
                 $seo_plugins_updated[] = 'WordPress Meta';
                 $updated = true;
-                error_log("En az bir WordPress meta alanı başarıyla güncellendi");
-            } else {
-                error_log("Hiçbir WordPress meta alanı güncellenemedi");
             }
         }
 
         if (!$updated) {
-
-            $post_data = array(
+            $result = KAF_Content::update_post(array(
                 'ID' => $post_id,
                 'post_title' => $new_title
-            );
-            $result = wp_update_post($post_data);
-
-            error_log("wp_update_post sonucu: " . var_export($result, true));
-
+            ));
             if ($result) {
                 $seo_plugins_updated[] = 'Doğrudan WordPress Post Title';
                 $updated = true;
-                error_log("Doğrudan WordPress post_title başarıyla güncellendi: " . $new_title);
-            } else {
-                error_log("Doğrudan WordPress post_title güncellenemedi");
             }
         }
 
         if (!$updated) {
-            error_log("Hiçbir meta alan güncellenemedi");
             return new WP_Error('update_failed', 'Meta başlık güncellenemedi', array('status' => 500));
         }
 
@@ -203,220 +163,132 @@ class KAF_Meta_Operations {
         );
     }
 
-	public function update_description($request) {
-	    $params = $request->get_params();
-	    $url = isset($params['url']) ? sanitize_text_field($params['url']) : '';
-	    $new_description = isset($params['new_description']) ? sanitize_text_field($params['new_description']) : '';
+    public function update_description($request) {
+        $params = $request->get_params();
+        $url = isset($params['url']) ? esc_url_raw((string) $params['url']) : '';
+        $new_description = isset($params['new_description']) ? KAF_SEO_Repair_Apply::clean_text($params['new_description']) : '';
 
-	    if (empty($url) || empty($new_description)) {
-	        return new WP_Error('missing_params', 'URL ve yeni açıklama gereklidir', array('status' => 400));
-	    }
+        if (empty($url) || empty($new_description)) {
+            return new WP_Error('missing_params', 'URL ve yeni açıklama gereklidir', array('status' => 400));
+        }
 
-	    $url = trailingslashit($url);
+        $url = trailingslashit($url);
+        $post_id = KAF_Content::resolve_post_id_for_url($url);
 
-	    $post_id = KAF_Content::resolve_post_id_for_url($url);
+        if (!$post_id && self::is_home_url($url)) {
+            $post_id = self::front_page_id();
+            if (!$post_id) {
+                update_option('blogdescription', $new_description);
 
-	    $home_url = home_url();
-	    $home_url_with_slash = trailingslashit($home_url);
-	    $home_url_without_slash = untrailingslashit($home_url);
-	    $url_with_slash = trailingslashit($url);
-	    $url_without_slash = untrailingslashit($url);
+                if (defined('WPSEO_VERSION')) {
+                    update_option('wpseo_titles', array_merge(
+                        (array) get_option('wpseo_titles'),
+                        array('metadesc-home-wpseo' => $new_description)
+                    ));
+                }
 
-	    error_log("Gelen URL: " . $url);
-	    error_log("Home URL: " . $home_url);
-	    error_log("URL to PostID sonucu: " . $post_id);
+                return array(
+                    'success' => true,
+                    'message' => 'Site açıklaması başarıyla güncellendi',
+                    'post_id' => 0,
+                    'post_description' => get_bloginfo('description'),
+                    'new_meta_description' => $new_description,
+                    'seo_plugins_updated' => array('WordPress Site Description')
+                );
+            }
+        }
 
-	    if (!$post_id && (
-	        $url_with_slash === $home_url_with_slash ||
-	        $url_without_slash === $home_url_without_slash ||
-	        $url_with_slash === $home_url_without_slash . '/' ||
-	        $url_without_slash === rtrim($home_url_with_slash, '/')
-	    )) {
+        if (!$post_id) {
+            $post_id = self::find_post_by_path($url);
+        }
 
-	        $show_on_front = get_option('show_on_front');
-	        $page_on_front = get_option('page_on_front');
-	        error_log("Anasayfa kontrolü: show_on_front=" . $show_on_front . ", page_on_front=" . $page_on_front);
+        if (!$post_id) {
+            return new WP_Error('post_not_found', 'Bu URL ile eşleşen bir içerik bulunamadı', array('status' => 404));
+        }
 
-	        if ($show_on_front === 'page' && $page_on_front > 0) {
+        $current_description = '';
+        foreach (array('_yoast_wpseo_metadesc', 'rank_math_description', '_aioseop_description', '_seopress_titles_desc', '_meta_description', 'meta_description') as $key) {
+            $current_description = get_post_meta($post_id, $key, true);
+            if (!empty($current_description)) break;
+        }
+        if (empty($current_description)) {
+            $current_description = get_the_excerpt($post_id);
+        }
 
-	            $post_id = $page_on_front;
-	            error_log("Anasayfa statik sayfa, post_id=" . $post_id);
-	        } else {
+        $updated = false;
+        $seo_plugins_updated = array();
 
-	            update_option('blogdescription', $new_description);
+        if (defined('WPSEO_VERSION')) {
+            update_post_meta($post_id, '_yoast_wpseo_metadesc', $new_description);
+            $seo_plugins_updated[] = 'Yoast SEO';
+            $updated = true;
+        }
 
-	            if (defined('WPSEO_VERSION')) {
-	                update_option('wpseo_titles', array_merge(
-	                    (array) get_option('wpseo_titles'),
-	                    array('metadesc-home-wpseo' => $new_description)
-	                ));
-	            }
+        if (class_exists('RankMath')) {
+            update_post_meta($post_id, 'rank_math_description', $new_description);
+            $seo_plugins_updated[] = 'Rank Math';
+            $updated = true;
+        }
 
-	            return array(
-	                'success' => true,
-	                'message' => 'Site açıklaması başarıyla güncellendi',
-	                'post_id' => 0,
-	                'post_description' => get_bloginfo('description'),
-	                'new_meta_description' => $new_description,
-	                'seo_plugins_updated' => array('WordPress Site Description')
-	            );
-	        }
-	    }
+        if (class_exists('AIOSEO\Plugin\Common\Main')) {
+            update_post_meta($post_id, '_aioseop_description', $new_description);
+            update_post_meta($post_id, '_aioseo_description', $new_description);
+            $seo_plugins_updated[] = 'All in One SEO';
+            $updated = true;
+        }
 
-	    if (!$post_id) {
+        if (defined('SEOPRESS_VERSION')) {
+            update_post_meta($post_id, '_seopress_titles_desc', $new_description);
+            $seo_plugins_updated[] = 'SEOPress';
+            $updated = true;
+        }
 
-	        $parsed_url = parse_url($url);
-	        $path = isset($parsed_url['path']) ? $parsed_url['path'] : '';
+        if (class_exists('The_SEO_Framework')) {
+            update_post_meta($post_id, '_genesis_description', $new_description);
+            update_post_meta($post_id, '_tsf_description', $new_description);
+            $seo_plugins_updated[] = 'The SEO Framework';
+            $updated = true;
+        }
 
-	        if (!empty($path)) {
-	            global $wpdb;
-	            $sql = $wpdb->prepare(
-	                "SELECT ID FROM $wpdb->posts WHERE post_status = 'publish' AND (post_name = %s OR post_name = %s)",
-	                trim($path, '/'),
-	                basename($path)
-	            );
-	            $post_id = $wpdb->get_var($sql);
-	        }
-	    }
+        if (defined('SU_PLUGIN_NAME')) {
+            update_post_meta($post_id, '_su_description', $new_description);
+            $seo_plugins_updated[] = 'SEO Ultimate';
+            $updated = true;
+        }
 
-	    if (!$post_id) {
-	        return new WP_Error('post_not_found', 'Bu URL ile eşleşen bir içerik bulunamadı', array('status' => 404));
-	    }
+        if (!$updated) {
+            $any = false;
+            foreach (array('_wp_description', '_meta_description', 'meta_description', '_description', 'seo_description') as $key) {
+                if (update_post_meta($post_id, $key, $new_description) !== false) $any = true;
+            }
+            if ($any) {
+                $seo_plugins_updated[] = 'WordPress Meta';
+                $updated = true;
+            }
+        }
 
-	    $current_description = get_post_meta($post_id, '_yoast_wpseo_metadesc', true);
-	    if (empty($current_description)) {
-	        $current_description = get_post_meta($post_id, 'rank_math_description', true);
-	    }
-	    if (empty($current_description)) {
-	        $current_description = get_post_meta($post_id, '_aioseop_description', true);
-	    }
-	    if (empty($current_description)) {
-	        $current_description = get_post_meta($post_id, '_seopress_titles_desc', true);
-	    }
-	    if (empty($current_description)) {
-	        $current_description = get_post_meta($post_id, '_meta_description', true);
-	    }
-	    if (empty($current_description)) {
-	        $current_description = get_post_meta($post_id, 'meta_description', true);
-	    }
-	    if (empty($current_description)) {
-	        $current_description = get_the_excerpt($post_id);
-	    }
+        if (!$updated) {
+            $result = KAF_Content::update_post(array(
+                'ID' => $post_id,
+                'post_excerpt' => $new_description
+            ));
+            if ($result) {
+                $seo_plugins_updated[] = 'WordPress Post Excerpt';
+                $updated = true;
+            }
+        }
 
-	    $updated = false;
-	    $seo_plugins_updated = array();
+        if (!$updated) {
+            return new WP_Error('update_failed', 'Meta açıklama güncellenemedi', array('status' => 500));
+        }
 
-	    error_log("Post ID: " . $post_id . " için meta açıklama güncelleme başlıyor");
-
-	    if (defined('WPSEO_VERSION')) {
-	        error_log("Yoast SEO bulundu");
-	        $result = update_post_meta($post_id, '_yoast_wpseo_metadesc', $new_description);
-	        error_log("Yoast SEO update result: " . var_export($result, true));
-	        $seo_plugins_updated[] = 'Yoast SEO';
-	        $updated = true;
-	    }
-
-	    if (class_exists('RankMath')) {
-	        error_log("Rank Math bulundu");
-	        $result = update_post_meta($post_id, 'rank_math_description', $new_description);
-	        error_log("Rank Math update result: " . var_export($result, true));
-	        $seo_plugins_updated[] = 'Rank Math';
-	        $updated = true;
-	    }
-
-	    if (class_exists('AIOSEO\Plugin\Common\Main')) {
-	        error_log("AIOSEO bulundu");
-	        $result1 = update_post_meta($post_id, '_aioseop_description', $new_description);
-	        $result2 = update_post_meta($post_id, '_aioseo_description', $new_description);
-	        error_log("AIOSEO update result: " . var_export($result1, true) . ", " . var_export($result2, true));
-	        $seo_plugins_updated[] = 'All in One SEO';
-	        $updated = true;
-	    }
-
-	    if (defined('SEOPRESS_VERSION')) {
-	        error_log("SEOPRESS_VERSION bulundu");
-	        $result = update_post_meta($post_id, '_seopress_titles_desc', $new_description);
-	        error_log("SEOPress update result: " . var_export($result, true));
-	        $seo_plugins_updated[] = 'SEOPress';
-	        $updated = true;
-	    }
-
-	    if (class_exists('The_SEO_Framework')) {
-	        error_log("The_SEO_Framework bulundu");
-	        $result1 = update_post_meta($post_id, '_genesis_description', $new_description);
-	        $result2 = update_post_meta($post_id, '_tsf_description', $new_description);
-	        error_log("The SEO Framework update result: " . var_export($result1, true) . ", " . var_export($result2, true));
-	        $seo_plugins_updated[] = 'The SEO Framework';
-	        $updated = true;
-	    }
-
-	    if (defined('SU_PLUGIN_NAME')) {
-	        error_log("SU_PLUGIN_NAME bulundu");
-	        $result = update_post_meta($post_id, '_su_description', $new_description);
-	        error_log("SEO Ultimate update result: " . var_export($result, true));
-	        $seo_plugins_updated[] = 'SEO Ultimate';
-	        $updated = true;
-	    }
-
-	    if (!$updated) {
-	        error_log("SEO eklentisi bulunamadı, WordPress ve tema meta alanları güncelleniyor");
-
-	        $result1 = update_post_meta($post_id, '_wp_description', $new_description);
-	        error_log("_wp_description güncelleme sonucu: " . var_export($result1, true));
-
-	        $result2 = update_post_meta($post_id, '_meta_description', $new_description);
-	        error_log("_meta_description güncelleme sonucu: " . var_export($result2, true));
-
-	        $result3 = update_post_meta($post_id, 'meta_description', $new_description);
-	        error_log("meta_description güncelleme sonucu: " . var_export($result3, true));
-
-	        $result4 = update_post_meta($post_id, '_description', $new_description);
-	        error_log("_description güncelleme sonucu: " . var_export($result4, true));
-
-	        $result5 = update_post_meta($post_id, 'seo_description', $new_description);
-	        error_log("seo_description güncelleme sonucu: " . var_export($result5, true));
-
-	        if ($result1 !== false || $result2 !== false || $result3 !== false || $result4 !== false || $result5 !== false) {
-	            $seo_plugins_updated[] = 'WordPress Meta';
-	            $updated = true;
-	            error_log("En az bir WordPress meta alanı başarıyla güncellendi");
-	        } else {
-	            error_log("Hiçbir WordPress meta alanı güncellenemedi");
-	        }
-	    }
-
-		if (!$updated) {
-
-		    $post_data = array(
-		        'ID' => $post_id,
-		        'post_excerpt' => $new_description
-		    );
-		    $result = wp_update_post($post_data);
-
-		    error_log("wp_update_post (excerpt) sonucu: " . var_export($result, true));
-
-		    if ($result) {
-		        $seo_plugins_updated[] = 'WordPress Post Excerpt';
-		        $updated = true;
-		        error_log("WordPress post_excerpt başarıyla güncellendi: " . $new_description);
-		    } else {
-		        error_log("WordPress post_excerpt güncellenemedi");
-		    }
-		}
-
-		if (!$updated) {
-		    error_log("Hiçbir meta alan güncellenemedi");
-		    return new WP_Error('update_failed', 'Meta açıklama güncellenemedi', array('status' => 500));
-		}
-
-	    return array(
-		    'success' => true,
-		    'message' => 'Meta açıklama başarıyla güncellendi',
-		    'post_id' => $post_id,
-		    'old_description' => $current_description,
-		    'new_description' => $new_description,
-		    'seo_plugins_updated' => $seo_plugins_updated
-		);
-	}
-
+        return array(
+            'success' => true,
+            'message' => 'Meta açıklama başarıyla güncellendi',
+            'post_id' => $post_id,
+            'old_description' => $current_description,
+            'new_description' => $new_description,
+            'seo_plugins_updated' => $seo_plugins_updated
+        );
+    }
 }

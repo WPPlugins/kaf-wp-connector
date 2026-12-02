@@ -23,8 +23,12 @@ class KAF_History {
         'lang_code'            => 'Dil Kodu',
         'hreflang_self'        => 'Hreflang',
         'image_alt_by_src'     => 'Görsel ALT (URL)',
+        'link_texts'           => 'Link Metni',
+        'phrase_texts'         => 'Cümle Düzeltmesi',
+        'content_blocks'       => 'İçerik Bloğu',
         'image_alt_patterns'   => 'Görsel ALT (desen)',
         'image_loading_by_src' => 'Image Loading (URL)',
+        'image_priority'       => 'Ana Görsel Önceliği',
         'image_optimize'       => 'Görsel Optimizasyonu',
         'url_redirects'        => 'URL Redirect',
         'business_info'        => 'İşletme Bilgisi',
@@ -51,8 +55,12 @@ class KAF_History {
         'lang_code'            => 5,
         'hreflang_self'        => 30,
         'image_alt_by_src'     => 5,
+        'link_texts'           => 4,
+        'phrase_texts'         => 4,
+        'content_blocks'       => 10,
         'image_alt_patterns'   => 5,
         'image_loading_by_src' => 8,
+        'image_priority'       => 5,
         'image_optimize'       => 12,
         'url_redirects'        => 8,
         'business_info'        => 15,
@@ -232,16 +240,16 @@ class KAF_History {
         $total_changes  = (int) $agg['total_changes'];
         $total_minutes  = (int) $agg['total_minutes_saved'];
 
-        $view = isset($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : 'url';
+        $view = sanitize_key(KAF_Content::query_arg('view', 'url'));
         if (!in_array($view, array('url', 'category', 'url-detail'), true)) $view = 'url';
 
         if ($view === 'url-detail') {
-            $post_id = isset($_GET['post']) ? (int) $_GET['post'] : 0;
+            $post_id = (int) KAF_Content::query_arg('post', 0);
             $this->render_url_detail_page($post_id);
             return;
         }
 
-        $selected_cat = isset($_GET['cat']) ? sanitize_text_field(wp_unslash($_GET['cat'])) : '';
+        $selected_cat = KAF_Content::query_arg('cat');
         if (!isset($by_category[$selected_cat])) $selected_cat = '';
 
         $base_url    = admin_url('admin.php?page=kaf-connector-history');
@@ -298,8 +306,8 @@ class KAF_History {
 
     private function render_url_view($by_url) {
 
-        $q          = isset($_GET['q']) ? sanitize_text_field(wp_unslash($_GET['q'])) : '';
-        $cat_filter = isset($_GET['cat']) ? sanitize_text_field(wp_unslash($_GET['cat'])) : '';
+        $q          = KAF_Content::query_arg('q');
+        $cat_filter = KAF_Content::query_arg('cat');
         $base       = admin_url('admin.php?page=kaf-connector-history&view=url');
 
         $filtered = array();

@@ -41,7 +41,7 @@ class KAF_Redirect_List {
         $per_page = 50;
         $total = count($rules);
         $total_pages = (int) max(1, ceil($total / $per_page));
-        $paged = min($total_pages, max(1, (int) ($_GET['paged'] ?? 1)));
+        $paged = min($total_pages, max(1, (int) KAF_Content::query_arg('paged', 1)));
         $slice = array_slice($rules, ($paged - 1) * $per_page, $per_page);
         $page_base = admin_url('admin.php?page=kaf-connector-redirects');
         ?>
@@ -75,7 +75,7 @@ class KAF_Redirect_List {
                         <span class="kaf-impact-meta"><?php echo count($rules); ?> aktif kural</span>
                     </div>
                     <div class="kaf-card-body">
-                        <ol class="kaf-top-pages" start="<?php echo (($paged - 1) * $per_page) + 1; ?>">
+                        <ol class="kaf-top-pages" start="<?php echo (int) ((($paged - 1) * $per_page) + 1); ?>">
                             <?php foreach ($slice as $r):
                                 $from   = (string) $r['from'];
                                 $to     = (string) $r['to'];
@@ -86,7 +86,7 @@ class KAF_Redirect_List {
                                         <a class="kaf-top-url" href="<?php echo esc_url(home_url($from)); ?>" target="_blank" rel="noopener"><?php echo esc_html($from); ?></a>
                                         <div class="kaf-top-title"><span class="dashicons dashicons-arrow-right-alt2" style="color:#9ca3af;font-size:14px;vertical-align:middle;"></span> <?php echo esc_html($to); ?></div>
                                     </div>
-                                    <span class="kaf-top-count" title="HTTP <?php echo $status; ?>"><strong><?php echo $status; ?></strong></span>
+                                    <span class="kaf-top-count" title="HTTP <?php echo (int) $status; ?>"><strong><?php echo (int) $status; ?></strong></span>
                                 </li>
                             <?php endforeach; ?>
                         </ol>

@@ -10,6 +10,13 @@ class KAF_BuilderBody {
 
     const MIN_TARGET_WORDS = 12;
 
+    // wp-plugin.md#R29.4
+    const SHORTCODE_TEXT_TAGS = array(
+        'divi'     => 'et_pb_text',
+        'wpbakery' => 'vc_column_text',
+    );
+
+    // wp-plugin.md#R29.3
     public static function supported_kinds() {
         return array('elementor');
     }
@@ -23,8 +30,64 @@ class KAF_BuilderBody {
         $post_id = (int) $post_id;
         if ($post_id <= 0) return self::fail('invalid_post');
         if (!is_string($html) || trim($html) === '') return self::fail('empty_body');
-        if ((string) $kind !== 'elementor') return self::fail('builder_not_supported');
-        return self::write_elementor($post_id, $html);
+        if (!self::supports($kind)) return self::fail('builder_not_supported');
+        if ((string) $kind === 'elementor') return self::write_elementor($post_id, $html);
+        return self::write_shortcode($post_id, (string) $kind, $html);
+    }
+
+    // wp-plugin.md#R29.4
+    private static function write_shortcode($post_id, $kind, $html) {
+        $content = (string) get_post_field('post_content', $post_id);
+        $target = self::pick_shortcode_target($content, $kind);
+        if (isset($target['reason'])) return self::fail($target['reason']);
+        $target_id = $kind . ':' . $target['index'];
+
+        // wp-plugin.md#R26
+        KAF_Content::capture_pristine($post_id, self::PRISTINE_CATEGORY, wp_json_encode(array(
+            'widget_id' => $target_id,
+            'editor'    => $target['inner'],
+        )));
+
+        $next = self::replace_shortcode_inner($content, $target, KAF_SEO_Repair_Apply::kses_body($html));
+        if ($next === null) return self::fail('target_lost');
+
+        $res = KAF_Content::update_post(array('ID' => $post_id, 'post_content' => wp_slash($next)), true);
+        if (is_wp_error($res)) return self::fail('write_failed');
+        self::flush_render_cache($post_id);
+
+        return array('ok' => true, 'reason' => '', 'widget_id' => $target_id);
+    }
+
+    // wp-plugin.md#R29.4
+    public static function pick_shortcode_target($content, $kind) {
+        $kind = (string) $kind;
+        if (!isset(self::SHORTCODE_TEXT_TAGS[$kind])) return array('reason' => 'builder_not_supported');
+        $content = (string) $content;
+        if (trim($content) === '') return array('reason' => 'builder_data_missing');
+
+        $tag = self::SHORTCODE_TEXT_TAGS[$kind];
+        $pattern = '/\[' . $tag . '(?=[\s\]])[^\]]*\](.*?)\[\/' . $tag . '\]/s';
+        if (!preg_match_all($pattern, $content, $hits, PREG_OFFSET_CAPTURE | PREG_SET_ORDER)) {
+            return array('reason' => 'no_text_widget');
+        }
+
+        $best = null;
+        foreach ($hits as $i => $hit) {
+            $words = self::word_count($hit[1][0]);
+            if ($best === null || $words > $best['words']) {
+                $best = array('index' => $i, 'offset' => $hit[1][1], 'inner' => $hit[1][0], 'words' => $words);
+            }
+        }
+        if ($best['words'] < self::MIN_TARGET_WORDS) return array('reason' => 'no_prose_widget');
+        return $best;
+    }
+
+    // wp-plugin.md#R29.4
+    public static function replace_shortcode_inner($content, $target, $html) {
+        $content = (string) $content;
+        $len = strlen($target['inner']);
+        if (substr($content, $target['offset'], $len) !== $target['inner']) return null;
+        return substr_replace($content, (string) $html, $target['offset'], $len);
     }
 
     private static function write_elementor($post_id, $html) {
@@ -39,7 +102,7 @@ class KAF_BuilderBody {
             'editor'    => $target['editor'],
         )));
 
-        if (!self::replace_editor($data, $target['id'], wp_kses_post($html))) {
+        if (!self::replace_editor($data, $target['id'], KAF_SEO_Repair_Apply::kses_body($html))) {
             return self::fail('target_lost');
         }
 
@@ -54,7 +117,11 @@ class KAF_BuilderBody {
 
     // wp-plugin.md#R29
     public static function read_body($post_id, $kind) {
-        if ((string) $kind !== 'elementor') return '';
+        if (!self::supports($kind)) return '';
+        if ((string) $kind !== 'elementor') {
+            $target = self::pick_shortcode_target(get_post_field('post_content', (int) $post_id), $kind);
+            return isset($target['reason']) ? '' : $target['inner'];
+        }
         $loaded = self::load_elementor((int) $post_id);
         return isset($loaded['reason']) ? '' : $loaded['target']['editor'];
     }
@@ -131,6 +198,9 @@ class KAF_BuilderBody {
         if (class_exists('\Elementor\Plugin')
             && isset(\Elementor\Plugin::$instance->files_manager)) {
             \Elementor\Plugin::$instance->files_manager->clear_cache();
+        }
+        if (is_callable(array('ET_Core_PageResource', 'remove_static_resources'))) {
+            ET_Core_PageResource::remove_static_resources($post_id, 'all');
         }
         clean_post_cache($post_id);
     }

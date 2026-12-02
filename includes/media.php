@@ -61,7 +61,7 @@ class KAF_Media {
             if (is_array($size)) {
                 return array('url' => $url, 'width' => (int) $size[0], 'height' => (int) $size[1]);
             }
-            @unlink($target);
+            wp_delete_file($target);
         }
 
         $resized = $editor->resize($max_w, $max_h, false);
@@ -71,7 +71,7 @@ class KAF_Media {
         if (is_wp_error($saved) || empty($saved['path']) || !file_exists($saved['path'])) return false;
 
         if (filesize($saved['path']) >= filesize($file)) {
-            @unlink($saved['path']);
+            wp_delete_file($saved['path']);
             return false;
         }
 

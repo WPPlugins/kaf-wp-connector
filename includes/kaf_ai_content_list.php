@@ -56,9 +56,9 @@ class KAF_AI_Content_List {
             'posts_per_page' => self::PER_PAGE,
             'paged'          => max(1, (int) $page),
             'orderby'        => 'meta_value',
-            'meta_key'       => '_kaf_auto_created_at',
+            'meta_key'       => '_kaf_auto_created_at', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
             'order'          => 'DESC',
-            'meta_query'     => array(
+            'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
                 array(
                     'key'   => '_kaf_auto_created',
                     'value' => '1',
@@ -80,9 +80,9 @@ class KAF_AI_Content_List {
             wp_die('Yetkiniz yok.');
         }
 
-        $status = self::sanitize_status(isset($_GET['status']) ? $_GET['status'] : 'all');
-        $range  = self::sanitize_range(isset($_GET['range']) ? $_GET['range'] : 'all');
-        $page   = isset($_GET['paged']) ? max(1, (int) $_GET['paged']) : 1;
+        $status = self::sanitize_status(KAF_Content::query_arg('status', 'all'));
+        $range  = self::sanitize_range(KAF_Content::query_arg('range', 'all'));
+        $page   = max(1, (int) KAF_Content::query_arg('paged', 1));
 
         $query  = $this->build_query($status, $range, $page);
         $total  = (int) $query->found_posts;
@@ -194,7 +194,7 @@ class KAF_AI_Content_List {
                                             </div>
                                         </td>
                                         <td><?php echo esc_html($post_type); ?></td>
-                                        <td><?php echo self::status_pill($status_v); ?></td>
+                                        <td><?php echo wp_kses_post(self::status_pill($status_v)); ?></td>
                                         <td>
                                             <?php
                                             if (!empty($created)) {
@@ -229,14 +229,14 @@ class KAF_AI_Content_List {
                                     $args = array('paged' => $p);
                                     if ($status !== 'all') $args['status'] = $status;
                                     if ($range !== 'all')  $args['range']  = $range;
-                                    return esc_url(add_query_arg($args, $base_url));
+                                    return add_query_arg($args, $base_url);
                                 };
                                 if ($page > 1): ?>
-                                    <a class="kaf-btn-mini kaf-btn-mini-soft" href="<?php echo $page_link($page - 1); ?>">← Önceki</a>
+                                    <a class="kaf-btn-mini kaf-btn-mini-soft" href="<?php echo esc_url($page_link($page - 1)); ?>">← Önceki</a>
                                 <?php endif; ?>
                                 <span class="kaf-inline-soft" style="font-size:13px;">Sayfa <?php echo (int) $page; ?> / <?php echo (int) $pages; ?></span>
                                 <?php if ($page < $pages): ?>
-                                    <a class="kaf-btn-mini kaf-btn-mini-soft" href="<?php echo $page_link($page + 1); ?>">Sonraki →</a>
+                                    <a class="kaf-btn-mini kaf-btn-mini-soft" href="<?php echo esc_url($page_link($page + 1)); ?>">Sonraki →</a>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>

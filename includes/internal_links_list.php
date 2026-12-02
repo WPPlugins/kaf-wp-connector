@@ -50,7 +50,7 @@ class KAF_Internal_Links_List {
         $per_page = 50;
         $total = count($entries);
         $total_pages = (int) max(1, ceil($total / $per_page));
-        $paged = min($total_pages, max(1, (int) ($_GET['paged'] ?? 1)));
+        $paged = min($total_pages, max(1, (int) KAF_Content::query_arg('paged', 1)));
         $slice = array_slice($entries, ($paged - 1) * $per_page, $per_page);
         $page_base = admin_url('admin.php?page=kaf-connector-internal-links');
         ?>
@@ -85,19 +85,19 @@ class KAF_Internal_Links_List {
                         <span class="kaf-impact-meta"><?php echo (int) $total_links; ?> link · <?php echo count($entries); ?> sayfa</span>
                     </div>
                     <div class="kaf-card-body">
-                        <ol class="kaf-top-pages" start="<?php echo (($paged - 1) * $per_page) + 1; ?>">
+                        <ol class="kaf-top-pages" start="<?php echo (int) ((($paged - 1) * $per_page) + 1); ?>">
                             <?php foreach ($slice as $e):
                                 $src = (string) $e['url'];
                             ?>
                                 <li>
                                     <div class="kaf-top-page-info">
-                                        <a class="kaf-top-url" href="<?php echo esc_url(home_url($src)); ?>" target="_blank" rel="noopener"><?php echo esc_html($src); ?></a>
+                                        <a class="kaf-top-url" href="<?php echo esc_url(KAF_Content::site_href($src)); ?>" target="_blank" rel="noopener"><?php echo esc_html($src); ?></a>
                                         <div class="kaf-top-title">
                                             <?php foreach ($e['links'] as $l):
                                                 $anchor = (string) $l['anchor'];
                                                 $target = (string) $l['target'];
                                             ?>
-                                                <span class="dashicons dashicons-arrow-right-alt2" style="color:#9ca3af;font-size:14px;vertical-align:middle;"></span> <a href="<?php echo esc_url(home_url($target)); ?>" target="_blank" rel="noopener"><?php echo esc_html($anchor); ?></a>&nbsp;&nbsp;
+                                                <span class="dashicons dashicons-arrow-right-alt2" style="color:#9ca3af;font-size:14px;vertical-align:middle;"></span> <a href="<?php echo esc_url(KAF_Content::site_href($target)); ?>" target="_blank" rel="noopener"><?php echo esc_html($anchor); ?></a>&nbsp;&nbsp;
                                             <?php endforeach; ?>
                                         </div>
                                     </div>

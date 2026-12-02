@@ -2,9 +2,9 @@
 Contributors: simurdigital
 Tags: seo, ai-seo, seo-automation, ai-seo-tool
 Requires at least: 5.0
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.49
+Stable tag: 1.4.74
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,83 @@ Yes. Since v1.4.2, the plugin automatically bypasses REST API restrictions for i
 6. KAF panel WordPress integration tab — connection card, automation mode selector, and step-by-step onboarding inside the KAF dashboard.
 
 == Changelog ==
+
+= 1.4.74 =
+* Improvements to SEO fix status reporting.
+
+= 1.4.73 =
+* Security and code quality improvements following WordPress coding standards.
+* Compatibility with WordPress 7.2 and PHP 8.6.
+
+= 1.4.72 =
+* Improvements to image SEO fixes.
+
+= 1.4.71 =
+* Improvements to content updates and SEO change rollback.
+
+= 1.4.70 =
+* Search engine update notifications.
+
+= 1.4.69 =
+* Improvements to SEO change management.
+
+= 1.4.68 =
+* Improvements to link handling.
+
+= 1.4.67 =
+* Improvements to applying SEO fixes.
+
+= 1.4.66 =
+* Improvements to featured image updates.
+
+= 1.4.65 =
+* Adds a shortcode for embedding a YouTube feed.
+
+= 1.4.64 =
+* Improvements to AI search visibility support.
+
+= 1.4.63 =
+* Improvements to applying SEO fixes.
+
+= 1.4.62 =
+* Improvements to the connection setup.
+* Improvements to publishing new posts.
+
+= 1.4.61 =
+* Improvements to content blocks added during SEO fixes.
+
+= 1.4.60 =
+* Improvements to removing structured data during SEO fixes.
+
+= 1.4.59 =
+* Improvements to SEO fixes for internal links.
+
+= 1.4.58 =
+* Improvements to SEO fixes for page headings.
+
+= 1.4.57 =
+* Improvements to SEO fixes for page content.
+
+= 1.4.56 =
+* Improvements to SEO fixes for page content blocks.
+
+= 1.4.55 =
+* Improvements to SEO fixes and new options when removing the plugin.
+
+= 1.4.54 =
+* Improvements and fixes to SEO fixes and embedded content.
+
+= 1.4.53 =
+* Improvements and fixes to canonical URL handling.
+
+= 1.4.52 =
+* Improvements and fixes to internal link handling.
+
+= 1.4.51 =
+* Adds a shortcode for embedding the site chatbot.
+
+= 1.4.50 =
+* Adds a shortcode for embedding Google reviews.
 
 = 1.4.49 =
 * Adds a shortcode for embedding site forms.

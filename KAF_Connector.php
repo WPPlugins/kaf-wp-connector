@@ -3,11 +3,10 @@
 Plugin Name: KAF AI – SEO Automation
 Plugin URI: https://kaf.simur.org/wordpress-connector
 Description: WordPress sitelerinizi KAF Panel ile yönetin
-Version: 1.4.49
+Version: 1.4.74
 Author: KAF - Danq3R
 License: GPL2
 Text Domain: kaf-wp-connector
-Domain Path: /languages
 */
 
 if (!defined('ABSPATH')) {
@@ -24,9 +23,13 @@ $kaf_include_files = array(
     'includes/admin.php',
     'includes/sitemap.php',
     'includes/robots.php',
+    'includes/llms.php',
+    'includes/indexnow.php',
     'includes/crawler_bypass.php',
     'includes/css_guard.php',
     'includes/seo_repair_apply.php',
+    'includes/server_config.php',
+    'includes/page_repairs.php',
     'includes/parse_time_filters.php',
     'includes/indexation_control.php',
     'includes/link_rel_policy.php',
@@ -43,9 +46,8 @@ $kaf_include_files = array(
     'includes/redirect_list.php',
     'includes/internal_links_list.php',
     'includes/ai_bot_tracker.php',
-    'includes/linkedin_feed.php',
-    'includes/instagram_feed.php',
-    'includes/site_form.php',
+    'includes/embed_shortcodes.php',
+    'includes/site_chatbot.php',
     'includes/website-management/_stub.php',
     'includes/website-management/sso.php',
     'includes/website-management/users.php',
@@ -60,6 +62,7 @@ $kaf_include_files = array(
     'includes/content/meta_operations.php',
     'includes/content/headings.php',
     'includes/term_target.php',
+    'includes/uninstall_choice.php',
 );
 
 $kaf_missing_includes = array();
@@ -92,8 +95,11 @@ class KAF_Connector {
     public $admin;
     public $sitemap;
     public $robots;
+    public $llms;
+    public $indexnow;
     public $crawler_bypass;
     public $seo_repair_apply;
+    public $server_config;
     public $term_target;
     public $parse_time_filters;
     public $indexation_control;
@@ -119,6 +125,7 @@ class KAF_Connector {
     public $manage_snippets;
     public $manage_content;
     public $manage_backup;
+    public $uninstall_choice;
 
     public function __construct() {
 
@@ -131,7 +138,10 @@ class KAF_Connector {
         $this->admin = new KAF_Admin($this);
         $this->sitemap = new KAF_Sitemap($this);
         $this->robots = new KAF_Robots($this);
+        $this->llms = new KAF_Llms($this);
+        $this->indexnow = new KAF_IndexNow($this);
         $this->seo_repair_apply = new KAF_SEO_Repair_Apply($this);
+        $this->server_config = new KAF_Server_Config($this);
         $this->term_target = new KAF_Term_Target();
 
         $this->parse_time_filters = new KAF_Parse_Time_Filters($this);
@@ -158,8 +168,7 @@ class KAF_Connector {
         $this->manage_snippets = new KAF_Manage_Snippets($this);
         $this->manage_content  = new KAF_Manage_Content($this);
         $this->manage_backup   = new KAF_Manage_Backup($this);
-
-        add_action('init', array($this, 'load_textdomain'));
+        $this->uninstall_choice = new KAF_Uninstall_Choice();
 
         add_action('init', 'kaf_self_enable_auto_update');
         add_action('admin_init', array($this, 'register_settings'));
@@ -167,13 +176,6 @@ class KAF_Connector {
         add_theme_support('post-thumbnails');
     }
 
-    public function load_textdomain() {
-        load_plugin_textdomain(
-            'kaf-wp-connector',
-            false,
-            dirname(plugin_basename(__FILE__)) . '/languages/'
-        );
-    }
 
     public function register_settings() {
         register_setting(
@@ -218,3 +220,4 @@ function kaf_self_enable_auto_update() {
 }
 
 register_activation_hook(__FILE__, 'kaf_self_enable_auto_update');
+register_deactivation_hook(__FILE__, array('KAF_Server_Config', 'remove_block'));

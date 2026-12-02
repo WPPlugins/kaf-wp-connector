@@ -94,20 +94,18 @@ class KAF_Rollback {
         if (isset($meta_map[$category])) {
             $key = $meta_map[$category];
             $this->write_or_clear_meta($post_id, $key, $before);
-            foreach (KAF_Content::seo_framework_mirror_fields($category) as $mirror_key) {
-                $this->write_or_clear_meta($post_id, $mirror_key, $before);
-            }
+            KAF_SEO_Repair_Apply::restore_framework_mirrors($post_id, $category, $before);
             return array('ok' => true);
         }
 
         if ($category === 'post_slug') {
-            $r = wp_update_post(array('ID' => $post_id, 'post_name' => $before !== null ? (string) $before : ''), true);
+            $r = KAF_Content::update_post(array('ID' => $post_id, 'post_name' => $before !== null ? (string) $before : ''), true);
             if (is_wp_error($r)) return array('ok' => false, 'error' => $r->get_error_message());
             return array('ok' => true);
         }
 
         if ($category === 'content_body') {
-            $r = wp_update_post(array('ID' => $post_id, 'post_content' => $before !== null ? (string) $before : ''), true);
+            $r = KAF_Content::update_post(array('ID' => $post_id, 'post_content' => KAF_Content::keep_related_block($before, get_post_field('post_content', $post_id))), true);
             if (is_wp_error($r)) return array('ok' => false, 'error' => $r->get_error_message());
             return array('ok' => true);
         }

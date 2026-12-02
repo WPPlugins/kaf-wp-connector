@@ -48,9 +48,14 @@ class KAF_Image_Attrs {
         foreach ($policy['preload_critical'] as $item) {
             if (empty($item['url'])) continue;
             $as = !empty($item['as']) ? $item['as'] : 'image';
-            $type_attr = !empty($item['type']) ? ' type="' . esc_attr($item['type']) . '"' : '';
-            printf('<link rel="preload" as="%s" href="%s"%s />' . "\n",
-                esc_attr($as), esc_url($item['url']), $type_attr);
+            $type = !empty($item['type']) ? (string) $item['type'] : '';
+            if ($type !== '') {
+                printf('<link rel="preload" as="%s" href="%s" type="%s" />' . "\n",
+                    esc_attr($as), esc_url($item['url']), esc_attr($type));
+            } else {
+                printf('<link rel="preload" as="%s" href="%s" />' . "\n",
+                    esc_attr($as), esc_url($item['url']));
+            }
         }
     }
 

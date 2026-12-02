@@ -11,6 +11,17 @@ class KAF_Indexation_Control {
     public function __construct($main) {
         $this->main = $main;
         add_filter('wp_robots', array($this, 'filter_robots'));
+        add_filter('wp_sitemaps_taxonomies', array($this, 'filter_sitemap_taxonomies'));
+    }
+
+    public function filter_sitemap_taxonomies($taxonomies) {
+        $map = array('/tag/*' => 'post_tag', '/category/*' => 'category');
+        foreach ($this->rules() as $rule) {
+            $pattern = isset($rule['pattern']) ? $rule['pattern'] : '';
+            $directive = isset($rule['directive']) ? $rule['directive'] : 'noindex,follow';
+            if (isset($map[$pattern]) && strpos($directive, 'noindex') !== false) unset($taxonomies[$map[$pattern]]);
+        }
+        return $taxonomies;
     }
 
     private function rules() {
@@ -40,7 +51,12 @@ class KAF_Indexation_Control {
 
             if (substr($p, 0, 1) === '?' && substr($p, -1) === '*') {
                 $needle = substr($p, 1, -1);
-                if ($query && strpos($query, $needle) !== false) return true;
+                if ($query && substr($needle, -1) === '=') {
+                    parse_str($query, $params);
+                    if (array_key_exists(substr($needle, 0, -1), $params)) return true;
+                } elseif ($query && strpos($query, $needle) !== false) {
+                    return true;
+                }
             }
         }
         return false;
@@ -52,11 +68,12 @@ class KAF_Indexation_Control {
         $rules = $this->rules();
         if (empty($rules)) return $directives;
 
-        $request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
-        $parts = parse_url($request_uri);
+        $request_uri = KAF_Content::request_uri();
+        if ($request_uri === '') $request_uri = '/';
+        $parts = wp_parse_url($request_uri);
         $path = isset($parts['path']) ? $parts['path'] : '/';
         $query = isset($parts['query']) ? $parts['query'] : '';
-        $full_url = (is_ssl() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . $request_uri;
+        $full_url = (is_ssl() ? 'https://' : 'http://') . KAF_Content::server_var('HTTP_HOST') . $request_uri;
 
         foreach ($rules as $rule) {
             if ($this->match_rule($rule, $full_url, $path, $query)) {
